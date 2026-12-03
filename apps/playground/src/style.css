@@ -1,162 +1,264 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/jetbrains-mono';
 
-@config '../tailwind.config.js';
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
+  /* The panel under the hood is dark in both themes. */
+  --color-hood: #0e1815;
+  --color-hood-raised: #16231f;
+  --color-hood-line: #263833;
+  --color-hood-text: #dce8e3;
+  --color-hood-muted: #91a59d;
+  --color-mint: #7ddbb5;
+  --color-amber: #f1c27d;
+  --color-sky: #9ecbf4;
+  --color-coral: #ff9d8a;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-chat: var(--chat);
+  --color-bubble-in: var(--bubble-in);
+  --color-bubble-out: var(--bubble-out);
+  --color-chat-link: var(--chat-link);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f3f6f4;
+  --panel: #ffffff;
+  --sunken: #eef2f0;
+  --ink: #14211d;
+  --muted: #586860;
+  --line: #dbe3df;
+  --control: #84958d;
+  --brand: #0a7657;
+  --brand-ink: #ffffff;
+  --brand-soft: #dff1ea;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --live: #8f4a00;
+  --live-soft: #ffedd1;
+  --chat: #ece5dc;
+  --bubble-in: #ffffff;
+  --bubble-out: #d8f8cf;
+  --chat-link: #02735c;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #121a17;
+  --panel: #1a2420;
+  --sunken: #222e29;
+  --ink: #e4ece8;
+  --muted: #a0b0a9;
+  --line: #303e38;
+  --control: #6d8077;
+  --brand: #5fcfa5;
+  --brand-ink: #06231a;
+  --brand-soft: #1d3b31;
+  --danger: #ff9c90;
+  --danger-soft: #432421;
+  --live: #ffc37a;
+  --live-soft: #40301a;
+  --chat: #0d1512;
+  --bubble-in: #212e29;
+  --bubble-out: #104334;
+  --chat-link: #6fd9b0;
+}
+
 @layer base {
   *,
-  ::after,
   ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
-  }
-}
-
-@layer utilities {
-  :root {
+  ::after {
+    border-color: var(--line);
     scrollbar-width: thin;
   }
-}
 
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-
-    --primary: 169, 100%, 25%;
-    --primary-foreground: 0 0% 98%;
-
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-
-    --ring: 0 0% 3.9%;
-
-    --radius: 0.5rem;
-
-    /* ws */
-    --sub-background: #ffffff;
-    --box-text: #41525d;
-    --box-background: #f0f2f5;
-
-    --ws-ui-bg: #f0f2f5;
-    --ws-button-bg: #ffffff;
-    --ws-ui-text: #000000;
-    --ws-mute: #54656f;
-    --ws-avatar: #ffffff;
-    --ws-avatar-bg: #dfe5e7;
-    --ws-icon: #54656f;
-    --ws-file-input-bg: #ffffff;
-    --ws-hover: #f5f6f6;
-    --ws-time: #667781;
-    --ws-link: #009de2;
-    --ws-message-bg: #ffffff;
-    --ws-list-bg: #ffffff;
-    --ws-list-header: #008069;
-    --ws-list-hover: #f5f6f6;
-    --ws-list-title: #111b21;
-    --ws-list-description: #667781;
+  html,
+  body,
+  #app {
+    height: 100%;
   }
 
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-
-    --primary: 169, 100%, 25%;
-    --primary-foreground: 0 0% 9%;
-
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-
-    --ring: 0 0% 83.1%;
-
-    /* ws */
-    --sub-background: #2a3942;
-    --box-text: #ffffff;
-    --box-background: #111b21;
-
-    --ws-ui-bg: #202c33;
-    --ws-button-bg: #202c33;
-    --ws-ui-text: #ffffff;
-    --ws-mute: #aebac1;
-    --ws-avatar: #cfd4d6;
-    --ws-avatar-bg: #6a7175;
-    --ws-icon: #8696a0;
-    --ws-file-input-bg: #202c33;
-    --ws-hover: #182229;
-    --ws-time: #ffffff99;
-    --ws-link: #53bdeb;
-    --ws-message-bg: #202c33;
-    --ws-list-bg: #111b21;
-    --ws-list-header: #202c33;
-    --ws-list-hover: #202c33;
-    --ws-list-title: #e9edef;
-    --ws-list-description: #8696a0;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
   body {
-    @apply bg-background text-foreground;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  pre {
+    font-variant-ligatures: none;
+  }
+
+  .hood :focus-visible {
+    outline-color: var(--color-mint);
+  }
+
+  dialog {
+    margin: auto;
+  }
+
+  dialog::backdrop {
+    background: rgb(8 16 13 / 55%);
   }
 }
 
 @layer components {
-  #chat input {
-    @apply rounded-md p-2 w-full focus:outline-hidden bg-sub-background;
+  .control {
+    width: 100%;
+    min-height: 38px;
+    border: 1px solid var(--control);
+    border-radius: 8px;
+    background: var(--panel);
+    padding: 7px 11px;
+    color: var(--ink);
   }
 
-  #chat button {
-    @apply px-3 py-1 rounded-md disabled:bg-disabled text-lg;
+  .control::placeholder {
+    color: var(--muted);
   }
 
-  #chat textarea {
-    @apply rounded-md p-2 w-full focus:outline-hidden bg-sub-background;
+  .control-mono {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    padding: 0 14px;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--sunken);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-primary {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--brand-ink);
+  }
+
+  .btn-danger {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--panel);
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ink) 14%, var(--brand));
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ink) 14%, var(--danger));
+  }
+
+  .icon-btn {
+    display: inline-grid;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--muted);
+  }
+
+  .icon-btn:hover:not(:disabled) {
+    background: var(--sunken);
+    color: var(--ink);
+  }
+
+  .hood .icon-btn {
+    color: var(--color-hood-muted);
+  }
+
+  .hood .icon-btn:hover:not(:disabled) {
+    background: var(--color-hood-line);
+    color: var(--color-hood-text);
+  }
+
+  .segmented {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    border-radius: 9px;
+    background: var(--sunken);
+    padding: 3px;
+  }
+
+  .segmented > button {
+    min-height: 28px;
+    border-radius: 6px;
+    padding: 0 12px;
+    color: var(--muted);
+    font-weight: 550;
+  }
+
+  .segmented > button[aria-pressed='true'] {
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgb(8 16 13 / 18%);
+    color: var(--ink);
+  }
+
+  .link {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
   }
 }

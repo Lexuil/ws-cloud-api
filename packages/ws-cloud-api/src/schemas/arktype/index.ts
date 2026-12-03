@@ -25,15 +25,17 @@ function coordinate(limit: number) {
   )
 }
 
+// Not a union: its issues would mention the recipient in every problem of the message.
 const request = type({
   'context?': { message_id: nonEmpty },
   messaging_product: "'whatsapp'",
-  recipient_type: "'individual'"
-}).and(
-  type({ 'recipient?': 'undefined', to: nonEmpty }).or({
-    recipient: '/^[A-Z]{2}\\.(ENT\\.)?[A-Za-z0-9]{1,128}$/',
-    'to?': 'undefined'
-  })
+  'recipient?': '/^[A-Z]{2}\\.(ENT\\.)?[A-Za-z0-9]{1,128}$/ | undefined',
+  recipient_type: "'individual'",
+  'to?': 'string > 0 | undefined'
+}).narrow(
+  ({ recipient, to }, context) =>
+    (recipient === undefined) !== (to === undefined) ||
+    context.mustBe('sent to either a phone number or a user ID')
 )
 
 const contact = type({

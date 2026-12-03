@@ -43,6 +43,15 @@ describe.each(Object.entries(libraries))('validation with %s', (_name, schema) =
 })
 
 describe('arktype preset', () => {
+  it('only reports the problem of the message', async () => {
+    const { messages } = makeClient(mockFetch(), { schemas })
+    const buttons = [{ id: '1', title: 'A title that is too long' }]
+    const result = await messages.sendButtons({ buttons, text: 'Hi', to })
+    expect(result._unsafeUnwrapErr()).toMatchObject({
+      issues: [{ message: expect.not.stringContaining('recipient') }]
+    })
+  })
+
   const media = { id: 'M' }
   const card = { media: { link: 'https://example.com/i', type: 'image' as const } }
   const urlCard = { ...card, buttonText: 'Go', url: 'https://example.com' }

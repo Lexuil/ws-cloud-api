@@ -4,7 +4,7 @@
 
 These features only have unit tests, which follow Meta's documentation. Test them with a test account before releasing `1.0.0`, and remove each line once it works.
 
-Use the **API tester** of the [playground](apps/playground/README.md) unless the line says otherwise. The `smoke:*` scripts run from `packages/ws-cloud-api`.
+Use the **Live** mode of the [playground](apps/playground/README.md) unless the line says otherwise. The `smoke:*` scripts run from `packages/ws-cloud-api`.
 
 ### Phone numbers, profile and users
 
@@ -13,7 +13,7 @@ Use the **API tester** of the [playground](apps/playground/README.md) unless the
 - [ ] `phoneNumbers`: `requestCode`, `verifyCode`, `register`, `deregister`, `setPin` and `updateDisplayName`, with a number that can stop working
 - [ ] `profile`: `get` and `update`
 - [ ] `blockedUsers`: `list`, `block` and `unblock`
-- [ ] `blockedUsers.block` with one valid user and one that did not write in the last 24 hours. Check the HTTP status of a partial failure. The tester only blocks one user, so use a script.
+- [ ] `blockedUsers.block` with one valid user and one that did not write in the last 24 hours. Check the HTTP status of a partial failure.
 - [ ] `qrCodes`: `list`, `create`, `update` and `delete`
 
 ### Flows
@@ -33,7 +33,7 @@ Use the **API tester** of the [playground](apps/playground/README.md) unless the
 - [ ] `messages`: `sendProduct`, `sendProductList`, `sendProductCarousel` and `sendCatalog`. They need a catalog.
 - [ ] `messages.requestAddress`. It needs a business and a user in India.
 - [ ] `templates`: `create`, `edit`, `delete` and `deleteByName`
-- [ ] `tokens`: `exchange` and `createForSystemUser`. They need the app secret, so use a script.
+- [ ] `tokens`: `exchange` and `createForSystemUser`. They need the app secret, so copy the code from the playground and run it on a server.
 
 ## Later
 

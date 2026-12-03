@@ -26,7 +26,7 @@ bun run ready
 
 The `smoke:*` scripts in `packages/ws-cloud-api` send real messages. Copy `.env.example` to `.env`, fill in your own test credentials, and never commit that file.
 
-The **API tester** of the [playground](apps/playground/README.md) runs single operations from the browser. [ROADMAP.md](ROADMAP.md) lists what has not been tested against the real API yet.
+The [playground](apps/playground/README.md) runs any operation from the browser. Its simulator needs no account, and its **Live** mode calls the real API. [ROADMAP.md](ROADMAP.md) lists what has not been tested against the real API yet.
 
 `bun run smoke:webhook` starts a local server on port 3100 that prints the webhooks it receives. Expose it with a tunnel and set its URL in the Meta App Dashboard.
 
