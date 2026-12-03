@@ -6,20 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `WhatsAppClient`, with methods grouped in `messages`, `media` and `templates`. `phone()` returns a client for another phone number, and `request()` calls endpoints that the library does not cover yet.
+- Errors keep Meta's code, details and `fbtrace_id`, and have a `category` such as `window_closed` or `rate_limit`.
+- Runtime validation with any Standard Schema library, and an ArkType preset in `ws-cloud-api/arktype`.
+- Webhooks in `ws-cloud-api/webhooks`: `verifySignature`, `verifyChallenge`, `parseWebhook` and `parseFlowReply`.
+- Replies to a message (`replyTo`) and messages to a business-scoped user ID (`recipient`).
+- Timeouts, `AbortSignal`, optional retries, a token function, a custom `fetch` and the `onRequest` and `onResponse` hooks.
+- `messages.markAsRead` and `media.delete`.
 - MIT license.
 
 ### Changed
 
+- **Breaking:** `WhatsAppClient` replaces `WsApi`, and its methods have new names and parameters.
+- **Breaking:** Sends return `{ messageId, waId, userId, messageStatus }` instead of Meta's response.
+- **Breaking:** `parseWebhook` replaces `handleWebhook`. It returns a list of events and does not download files. Use `media.download`.
+- **Breaking:** Template components use Meta's uppercase types, such as `BODY`, and the enums are now strings.
+- **Breaking:** Environment variables are only read by `WhatsAppClient.fromEnv()`.
+- **Breaking:** `arktype` is an optional peer dependency. Without `schemas` there is no runtime validation.
 - **Breaking:** Node.js 22 or later is required.
-- Updated `arktype` to 3.0.1.
+- The default Graph API version is v26.0.
 
 ### Removed
 
-- The optional `pino` peer dependency. The library never imported it, and you can still pass a `pino` logger.
+- **Breaking:** The `logger` option. The library no longer writes logs.
+- The `ofetch` dependency and the optional `pino` peer dependency.
 
 ### Fixed
 
-- Requests that need `phoneNumberId` or `businessId` now fail with a clear error when it is not configured. They used to call Meta with `undefined` in the URL.
+- Webhooks with several entries, changes or messages lost everything after the first one.
+- Webhooks without `metadata`, such as template status updates, threw an exception.
+- A failed download of a file lost the whole message.
+- The webhook verification accepted requests without a token when `WS_VERIFY_TOKEN` was not set.
+- Flow messages had an invalid structure.
+- Files sent as documents lost their caption.
+- Logs contained phone numbers, message texts and one-time codes.
+- The library could end the process after an unexpected error.
+- Requests that need `phoneNumberId` or `businessAccountId` called Meta with `undefined` in the URL when it was not configured.
 
 ## Earlier versions
 

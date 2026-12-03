@@ -1,9 +1,9 @@
 # ws-cloud-api
 
-Typed client for the [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp). Send messages and templates, manage media and handle webhooks from Node.js.
+Typed client for the [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp). Send messages and templates, manage media and handle webhooks.
 
 > [!WARNING]
-> The API is being redesigned for 1.0 and will have breaking changes. Pin an exact version.
+> The API is being redesigned for 1.0 and will have breaking changes. Pin an exact version. The [documentation site](https://ws-cloud-api.lexuil.com/) still describes `0.19.0-beta`.
 
 ## Install
 
@@ -13,23 +13,114 @@ npm install ws-cloud-api
 
 Requires Node.js 22 or later.
 
-## Usage
+## Send messages
 
 ```ts
-import { WsApi } from 'ws-cloud-api'
+import { WhatsAppClient } from 'ws-cloud-api'
 
-const ws = new WsApi({ phoneNumberId: process.env.WS_PHONE_NUMBER_ID, token: process.env.WS_TOKEN })
+const whatsapp = new WhatsAppClient({ token: 'ACCESS_TOKEN', phoneNumberId: 'PHONE_NUMBER_ID' })
 
-const result = await ws.sendText({ to: '573001234567', message: 'Hello!' })
+const result = await whatsapp.messages.sendText({ to: '573001234567', text: 'Hello!' })
 
 if (result.isErr()) {
-  console.error(result.error.code)
+  console.error(result.error.code, result.error.message)
 } else {
-  console.log(result.value)
+  console.log(result.value.messageId)
 }
 ```
 
-Methods return a [`neverthrow`](https://github.com/supermacro/neverthrow) `Result` instead of throwing.
+- `token` can also be a function, which is called before each request. Use it to rotate the token.
+- `WhatsAppClient.fromEnv()` reads `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID` and `WS_CA_VERSION`.
+- `whatsapp.phone('OTHER_ID')` returns a client for another phone number.
+- `whatsapp.request()` calls endpoints that the library does not cover yet.
+
+| Resource    | Methods                                                                                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `messages`  | `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendDocument`, `sendFile`, `sendContacts`, `sendButtons`, `sendList`, `sendCtaUrl`, `sendFlow`, `sendTemplate`, `sendAuthTemplate`, `send`, `markAsRead`, `sendTypingIndicator` |
+| `media`     | `upload`, `get`, `download`, `delete`                                                                                                                                                                                               |
+| `templates` | `list`, `create`                                                                                                                                                                                                                    |
+
+## Errors
+
+Methods return a [`neverthrow`](https://github.com/supermacro/neverthrow) `Result` instead of throwing. Check `error.code` to know what happened:
+
+| Code               | Meaning                                                        |
+| ------------------ | -------------------------------------------------------------- |
+| `API_ERROR`        | Meta rejected the request                                      |
+| `NETWORK_ERROR`    | The connection failed                                          |
+| `TIMEOUT`          | Meta did not answer in time                                    |
+| `ABORTED`          | You aborted the request with a `signal`                        |
+| `VALIDATION_ERROR` | The data does not match your schema, and nothing was sent      |
+| `INVALID_RESPONSE` | Meta answered with something unexpected                        |
+| `CONFIG_ERROR`     | The client lacks a value, such as the token or `phoneNumberId` |
+
+An `API_ERROR` keeps Meta's details and adds a `category`:
+
+```ts
+if (result.isErr() && result.error.code === 'API_ERROR') {
+  const { category, metaCode, details, fbtraceId } = result.error
+
+  if (category === 'window_closed') {
+    // More than 24 hours since the last message of the user: send a template instead.
+  }
+}
+```
+
+Retries are off by default. With `retry: { attempts: 2 }`, a message is sent again only when Meta rejected it for exceeding a rate limit, so it is never delivered twice.
+
+## Validation
+
+The types cover the requests at compile time. To also check them at runtime, pass schemas from any library that supports [Standard Schema](https://standardschema.dev), such as Zod or ArkType. The optional ArkType preset covers the limits that Meta documents and needs `npm install arktype`:
+
+```ts
+import { WhatsAppClient } from 'ws-cloud-api'
+import { schemas } from 'ws-cloud-api/arktype'
+import { z } from 'zod'
+
+const whatsapp = new WhatsAppClient({
+  token,
+  phoneNumberId,
+  schemas: {
+    ...schemas,
+    'messages.text': z.object({ text: z.object({ body: z.string().max(500) }) })
+  }
+})
+```
+
+Schemas receive the body in Meta's format. They only accept or reject it, so it is sent without changes.
+
+## Webhooks
+
+```ts
+import { parseWebhook, verifyChallenge, verifySignature } from 'ws-cloud-api/webhooks'
+
+// GET: Meta checks your endpoint once, when you configure it.
+const challenge = verifyChallenge({ query, verifyToken })
+
+// POST: use the body exactly as it was received, before parsing it.
+const isFromMeta = verifySignature({
+  rawBody,
+  signature: headers['x-hub-signature-256'],
+  appSecret
+})
+
+if (isFromMeta) {
+  for (const event of parseWebhook(JSON.parse(rawBody))) {
+    if (event.type === 'message' && event.content.type === 'text') {
+      console.log(event.messageId, event.from.userId)
+    }
+    if (event.type === 'status' && event.status === 'failed') {
+      console.log(event.messageId, event.errors)
+    }
+  }
+}
+```
+
+- One request can contain many events, and from different phone numbers.
+- Meta can deliver an event more than once. Use `messageId` to ignore duplicates.
+- Meta can omit the phone number of the user. Use `from.userId` to identify them.
+- Files are not downloaded for you: call `whatsapp.media.download(event.content.mediaId)`.
+- `parseFlowReply(event.content, schema)` validates the answers of a Flow.
 
 ## Links
 

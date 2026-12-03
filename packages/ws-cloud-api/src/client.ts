@@ -1,0 +1,69 @@
+import type { WhatsAppClientOptions } from './core/config'
+import type { ApiRequest, AsyncResult } from './core/http'
+
+import { HttpClient } from './core/http'
+import { MediaResource } from './resources/media'
+import { MessagesResource } from './resources/messages'
+import { TemplatesResource } from './resources/templates'
+
+/**
+ * Client for the WhatsApp Cloud API. Its methods return a `Result` instead of throwing.
+ *
+ * @example
+ * const whatsapp = new WhatsAppClient({ token, phoneNumberId })
+ * const result = await whatsapp.messages.sendText({ to: '573001234567', text: 'Hello!' })
+ */
+class WhatsAppClient {
+  readonly messages: MessagesResource
+  readonly media: MediaResource
+  readonly templates: TemplatesResource
+  private readonly options: WhatsAppClientOptions
+  private readonly http: HttpClient
+
+  /** Throws a `TypeError` when `apiVersion` is not valid. */
+  constructor(options: WhatsAppClientOptions) {
+    this.options = options
+    this.http = new HttpClient(options)
+    this.media = new MediaResource(this.http)
+    this.messages = new MessagesResource(this.http, this.media)
+    this.templates = new TemplatesResource(this.http)
+  }
+
+  /**
+   * Creates a client from `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID` and `WS_CA_VERSION`.
+   * The options take precedence. Throws when there is no token.
+   */
+  static fromEnv(options: Partial<WhatsAppClientOptions> = {}): WhatsAppClient {
+    const { env } = process
+    const token = options.token ?? env['WS_TOKEN']
+    if (token === undefined || token === '') {
+      throw new Error('Set the WS_TOKEN environment variable or pass the "token" option')
+    }
+    return new WhatsAppClient({
+      ...options,
+      apiVersion: options.apiVersion ?? (env['WS_CA_VERSION'] || undefined),
+      businessAccountId: options.businessAccountId ?? env['WS_BUSINESS_ID'],
+      phoneNumberId: options.phoneNumberId ?? env['WS_PHONE_NUMBER_ID'],
+      token
+    })
+  }
+
+  /** Returns a client with the same options for another phone number. */
+  phone(phoneNumberId: string): WhatsAppClient {
+    return new WhatsAppClient({ ...this.options, phoneNumberId })
+  }
+
+  /**
+   * Calls an endpoint that the library does not cover yet, with the same authentication, errors and
+   * retries. The type of the response is not checked at runtime.
+   *
+   * @example
+   * await whatsapp.request<{ verified_name: string }>({ method: 'GET', path: `/${phoneNumberId}` })
+   */
+  async request<T = unknown>(request: ApiRequest): AsyncResult<T> {
+    const result = await this.http.json<T>(request)
+    return result.map(({ data }) => data)
+  }
+}
+
+export { WhatsAppClient }

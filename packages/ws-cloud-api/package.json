@@ -38,6 +38,14 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./arktype": {
+      "import": "./dist/arktype.mjs",
+      "require": "./dist/arktype.cjs"
+    },
+    "./webhooks": {
+      "import": "./dist/webhooks.mjs",
+      "require": "./dist/webhooks.cjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -52,19 +60,26 @@
     "smoke:templates": "bun run ./scripts/smoke/templates.ts"
   },
   "dependencies": {
-    "arktype": "3.0.1",
-    "neverthrow": "8.2.0",
-    "ofetch": "1.5.1"
+    "neverthrow": "8.2.0"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "0.18.5",
     "@types/node": "catalog:",
+    "arktype": "3.0.1",
     "bumpp": "12.3.0",
-    "pino": "10.4.0",
     "publint": "0.3.25",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "arktype": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "arktype": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.0.0"

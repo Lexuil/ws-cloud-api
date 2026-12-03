@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 
 import { toast } from 'vue-sonner'
-import { WsApi } from 'ws-cloud-api'
+import { WhatsAppClient } from 'ws-cloud-api'
 
 import type { Message } from '@/stores/messagesStore'
 
@@ -34,65 +34,69 @@ export default function useSendMessages(): {
     sendingMessages.value = true
     const paymentToast = toast.loading('Sending messages...')
 
-    const ws = new WsApi({ phoneNumberId: config.phoneNumberId, token: config.token })
+    const whatsapp = new WhatsAppClient({
+      phoneNumberId: config.phoneNumberId,
+      token: config.token
+    })
+    const to = config.phoneNumberTo
 
     for (const message of messages) {
       let result
 
       switch (message.type) {
         case 'text': {
-          result = await ws.sendText({
-            message: message.text,
-            previewUrl: true,
-            to: config.phoneNumberTo
-          })
+          result = await whatsapp.messages.sendText({ previewUrl: true, text: message.text, to })
           break
         }
         case 'image': {
-          result = await ws.sendImage({ data: { link: message.link }, to: config.phoneNumberTo })
+          result = await whatsapp.messages.sendImage({ media: { link: message.link }, to })
           await new Promise((resolve) => setTimeout(resolve, 1000))
           break
         }
         case 'video': {
-          result = await ws.sendVideo({ data: { link: message.link }, to: config.phoneNumberTo })
+          result = await whatsapp.messages.sendVideo({ media: { link: message.link }, to })
           await new Promise((resolve) => setTimeout(resolve, 3000))
           break
         }
         case 'file': {
-          result = await ws.sendFile({ data: { file: message.file }, to: config.phoneNumberTo })
+          result = await whatsapp.messages.sendFile({ file: message.file, to })
           await new Promise((resolve) => setTimeout(resolve, 1000))
           break
         }
         case 'button': {
-          result = await ws.sendButtonMessage({
-            data: {
-              buttons: message.buttons
-                .filter((button) => button !== '')
-                .map((button) => ({ id: button, title: button })),
-              text: message.text
-            },
-            to: config.phoneNumberTo
+          result = await whatsapp.messages.sendButtons({
+            buttons: message.buttons
+              .filter((button) => button !== '')
+              .map((button) => ({ id: button, title: button })),
+            text: message.text,
+            to
           })
           break
         }
         case 'list': {
-          result = await ws.sendInteractiveListMessage({
-            data: {
-              buttonText: message.buttonText,
-              list: [
-                { listItems: message.list.filter((item) => item.title !== ''), sectionTitle: '' }
-              ],
-              text: message.text
-            },
-            to: config.phoneNumberTo
+          result = await whatsapp.messages.sendList({
+            buttonText: message.buttonText,
+            sections: [
+              {
+                rows: message.list
+                  .filter((item) => item.title !== '')
+                  .map(({ title, description }) => ({
+                    description: description === '' ? undefined : description,
+                    id: title,
+                    title
+                  })),
+                title: message.buttonText
+              }
+            ],
+            text: message.text,
+            to
           })
           break
         }
       }
 
       if (result && result.isErr()) {
-        toast.error(`Failed: ${result.error.code}`)
-        toast.success('Messages sent!', { id: paymentToast })
+        toast.error(`Failed: ${result.error.message}`, { id: paymentToast })
         sendingMessages.value = false
         return
       }
