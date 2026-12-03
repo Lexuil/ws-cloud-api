@@ -69,6 +69,7 @@ function makeClient(
   options: Partial<WhatsAppClientOptions> = {}
 ): WhatsAppClient {
   return new WhatsAppClient({
+    appId: 'APP_ID',
     businessAccountId: 'WABA_ID',
     fetch,
     phoneNumberId: 'PHONE_ID',

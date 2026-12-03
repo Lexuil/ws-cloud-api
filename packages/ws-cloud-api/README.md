@@ -30,7 +30,8 @@ if (result.isErr()) {
 ```
 
 - `token` can also be a function, which is called before each request. Use it to rotate the token.
-- `WhatsAppClient.fromEnv()` reads `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID` and `WS_CA_VERSION`.
+- `WhatsAppClient.fromEnv()` reads `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID`, `WS_APP_ID`, `WS_APP_SECRET` and `WS_CA_VERSION`.
+- `appSecret` adds an `appsecret_proof` to the requests. The token must belong to the same Meta app.
 - `whatsapp.phone('OTHER_ID')` returns a client for another phone number.
 - `whatsapp.request()` calls endpoints that the library does not cover yet.
 
@@ -38,7 +39,9 @@ if (result.isErr()) {
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `messages`  | `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendDocument`, `sendFile`, `sendContacts`, `sendButtons`, `sendList`, `sendCtaUrl`, `sendFlow`, `sendTemplate`, `sendAuthTemplate`, `send`, `markAsRead`, `sendTypingIndicator` |
 | `media`     | `upload`, `get`, `download`, `delete`                                                                                                                                                                                               |
-| `templates` | `list`, `create`                                                                                                                                                                                                                    |
+| `templates` | `list`, `listAll`, `get`, `create`, `edit`, `delete`, `deleteByName`, `getAnalytics`, `enableAnalytics`                                                                                                                             |
+| `uploads`   | `create`, for the media examples of templates. Needs `appId`                                                                                                                                                                        |
+| `tokens`    | `inspect`, `exchange`, `createForSystemUser`. Needs `appId` and `appSecret`                                                                                                                                                         |
 
 ## Errors
 
@@ -121,6 +124,38 @@ if (isFromMeta) {
 - Meta can omit the phone number of the user. Use `from.userId` to identify them.
 - Files are not downloaded for you: call `whatsapp.media.download(event.content.mediaId)`.
 - `parseFlowReply(event.content, schema)` validates the answers of a Flow.
+
+## Flow endpoints
+
+`ws-cloud-api/flows-endpoint` decrypts the requests that WhatsApp sends to the endpoint of a Flow, and encrypts your responses:
+
+```ts
+import { decryptFlowRequest } from 'ws-cloud-api/flows-endpoint'
+import { verifySignature } from 'ws-cloud-api/webhooks'
+
+if (!verifySignature({ rawBody, signature: headers['x-hub-signature-256'], appSecret })) {
+  return respond(432)
+}
+
+const decrypted = decryptFlowRequest({ body: JSON.parse(rawBody), privateKey, passphrase })
+if (decrypted.isErr()) {
+  return respond(decrypted.error.code === 'DECRYPTION_ERROR' ? 421 : 500)
+}
+
+const { request, encryptResponse } = decrypted.value
+switch (request.type) {
+  case 'ping':
+    return respond(200, encryptResponse({ data: { status: 'active' } }))
+  case 'error':
+    return respond(200, encryptResponse({ data: { acknowledged: true } }))
+  case 'dataExchange':
+    return respond(200, encryptResponse({ screen: 'NEXT_SCREEN', data: {} }))
+  default:
+    return respond(500)
+}
+```
+
+Send the encrypted response as plain text, in less than 10 seconds.
 
 ## Links
 

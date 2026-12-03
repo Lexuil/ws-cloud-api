@@ -11,7 +11,7 @@ type TokenSource = string | (() => string | Promise<string>)
  * Operations that can be validated before they are sent. Interactive messages use their own type,
  * such as `messages.interactive.button`.
  */
-type SchemaName = `messages.${string}` | 'templates.create'
+type SchemaName = `messages.${string}` | 'templates.create' | 'templates.edit'
 
 type Schemas = Partial<Record<SchemaName, StandardSchemaV1>>
 
@@ -43,6 +43,15 @@ interface WhatsAppClientOptions {
   phoneNumberId?: string
   /** WhatsApp Business Account ID. Needed to manage templates. */
   businessAccountId?: string
+  /** Meta app ID. Needed to upload template examples and to manage tokens. */
+  appId?: string
+  /**
+   * Meta app secret. Needed to manage tokens. When it is set, requests include an `appsecret_proof`,
+   * so the access token must belong to the same app. Never use it in a browser.
+   *
+   * @see https://developers.facebook.com/docs/graph-api/guides/secure-requests
+   */
+  appSecret?: string
   /** Graph API version, such as `v26.0`. Defaults to `v26.0`. */
   apiVersion?: string
   /** Defaults to 30 seconds. Media transfers use 2 minutes unless you set it per call. */

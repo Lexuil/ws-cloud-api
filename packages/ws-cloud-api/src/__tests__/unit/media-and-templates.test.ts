@@ -118,4 +118,118 @@ describe('templates', () => {
       category: 'invalid_request'
     })
   })
+
+  it('filters by status', async () => {
+    const fetch = mockFetch(json({ data: [] }))
+    await makeClient(fetch).templates.list({ status: 'APPROVED' })
+    expect(getRequest(fetch).url).toBe(`${BASE_URL}/WABA_ID/message_templates?status=approved`)
+  })
+
+  it('lists the templates of all the pages', async () => {
+    const fetch = mockFetch(
+      json({ data: [{ id: '1' }], paging: { cursors, next: 'https://example.com' } }),
+      json({ data: [{ id: '2' }], paging: { cursors: { after: 'LAST' } } })
+    )
+    const result = await makeClient(fetch).templates.listAll({ fields: ['name'] })
+
+    expect(result._unsafeUnwrap()).toEqual([{ id: '1' }, { id: '2' }])
+    expect(getRequest(fetch, 0).url).toContain('?fields=name&limit=100')
+    expect(getRequest(fetch, 1).url).toContain('?after=AFTER&fields=name&limit=100')
+  })
+
+  it('does not return part of the templates when a page fails', async () => {
+    const fetch = mockFetch(
+      json({ data: [{ id: '1' }], paging: { cursors, next: 'https://example.com' } }),
+      metaError(190, 401)
+    )
+    const result = await makeClient(fetch).templates.listAll()
+    expect(result._unsafeUnwrapErr()).toMatchObject({ category: 'auth' })
+  })
+
+  it('stops when Meta repeats a cursor', async () => {
+    const page = { data: [{ id: '1' }], paging: { cursors, next: 'https://example.com' } }
+    const fetch = mockFetch(json(page), json(page))
+    const result = await makeClient(fetch).templates.listAll()
+    expect(result.isOk()).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gets and edits a template', async () => {
+    const fetch = mockFetch(json({ id: '1', status: 'PAUSED' }), json({ success: true }))
+    const { templates } = makeClient(fetch)
+    const changes = { components: [{ text: 'Hi', type: 'BODY' as const }] }
+
+    const template = await templates.get('1', { fields: ['status'] })
+    expect(template._unsafeUnwrap().status).toBe('PAUSED')
+    expect((await templates.edit('1', changes)).isOk()).toBe(true)
+    expect(getRequest(fetch, 0).url).toBe(`${BASE_URL}/1?fields=status`)
+    expect(getRequest(fetch, 1)).toMatchObject({
+      body: changes,
+      method: 'POST',
+      url: `${BASE_URL}/1`
+    })
+  })
+
+  it('deletes by ID and by name', async () => {
+    const fetch = mockFetch(json({ success: true }), json({ success: true }))
+    const { templates } = makeClient(fetch)
+    await templates.delete(['1', '2'])
+    await templates.deleteByName('welcome')
+
+    const [byId, byName] = [getRequest(fetch, 0), getRequest(fetch, 1)]
+    expect([byId.method, byName.method]).toEqual(['DELETE', 'DELETE'])
+    expect(Object.fromEntries(new URL(byId.url).searchParams)).toEqual({ hsm_ids: '[1,2]' })
+    expect(Object.fromEntries(new URL(byName.url).searchParams)).toEqual({ name: 'welcome' })
+  })
+
+  it('returns the analytics', async () => {
+    const point = {
+      clicked: [{ button_content: 'More', count: 3, type: 'url_button' }],
+      cost: [{ type: 'amount_spent', value: 0.01 }],
+      delivered: 2,
+      end: 1_718_150_400,
+      sent: 2,
+      start: 1_718_064_000,
+      template_id: '1'
+    }
+    const fetch = mockFetch(json({ data: [{ data_points: [point], granularity: 'DAILY' }] }))
+    const result = await makeClient(fetch).templates.getAnalytics({
+      end: new Date('2024-06-12'),
+      metrics: ['SENT', 'CLICKED'],
+      start: '2024-06-11',
+      templateIds: ['1', '2']
+    })
+
+    expect(result._unsafeUnwrap()).toEqual([
+      {
+        clicked: [{ buttonText: 'More', count: 3, type: 'url_button' }],
+        cost: [{ type: 'amount_spent', value: 0.01 }],
+        delivered: 2,
+        end: new Date('2024-06-12'),
+        raw: point,
+        sent: 2,
+        start: new Date('2024-06-11'),
+        templateId: '1'
+      }
+    ])
+    const url = new URL(getRequest(fetch).url)
+    expect(url.pathname).toBe('/v26.0/WABA_ID/template_analytics')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      end: '1718150400',
+      granularity: 'DAILY',
+      metric_types: 'SENT,CLICKED',
+      start: '2024-06-11',
+      template_ids: '[1,2]'
+    })
+  })
+
+  it('enables the analytics', async () => {
+    const fetch = mockFetch(json({ id: 'WABA_ID' }))
+    const result = await makeClient(fetch).templates.enableAnalytics()
+    expect(result.isOk()).toBe(true)
+    expect(getRequest(fetch)).toMatchObject({
+      method: 'POST',
+      url: `${BASE_URL}/WABA_ID?is_enabled_for_insights=true`
+    })
+  })
 })

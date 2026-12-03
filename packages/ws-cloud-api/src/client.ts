@@ -5,6 +5,8 @@ import { HttpClient } from './core/http'
 import { MediaResource } from './resources/media'
 import { MessagesResource } from './resources/messages'
 import { TemplatesResource } from './resources/templates'
+import { TokensResource } from './resources/tokens'
+import { UploadsResource } from './resources/uploads'
 
 /**
  * Client for the WhatsApp Cloud API. Its methods return a `Result` instead of throwing.
@@ -17,6 +19,8 @@ class WhatsAppClient {
   readonly messages: MessagesResource
   readonly media: MediaResource
   readonly templates: TemplatesResource
+  readonly tokens: TokensResource
+  readonly uploads: UploadsResource
   private readonly options: WhatsAppClientOptions
   private readonly http: HttpClient
 
@@ -27,11 +31,13 @@ class WhatsAppClient {
     this.media = new MediaResource(this.http)
     this.messages = new MessagesResource(this.http, this.media)
     this.templates = new TemplatesResource(this.http)
+    this.tokens = new TokensResource(this.http)
+    this.uploads = new UploadsResource(this.http)
   }
 
   /**
-   * Creates a client from `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID` and `WS_CA_VERSION`.
-   * The options take precedence. Throws when there is no token.
+   * Creates a client from `WS_TOKEN`, `WS_PHONE_NUMBER_ID`, `WS_BUSINESS_ID`, `WS_APP_ID`,
+   * `WS_APP_SECRET` and `WS_CA_VERSION`. The options take precedence. Throws when there is no token.
    */
   static fromEnv(options: Partial<WhatsAppClientOptions> = {}): WhatsAppClient {
     const { env } = process
@@ -41,6 +47,8 @@ class WhatsAppClient {
     }
     return new WhatsAppClient({
       ...options,
+      appId: options.appId ?? env['WS_APP_ID'],
+      appSecret: options.appSecret ?? env['WS_APP_SECRET'],
       apiVersion: options.apiVersion ?? (env['WS_CA_VERSION'] || undefined),
       businessAccountId: options.businessAccountId ?? env['WS_BUSINESS_ID'],
       phoneNumberId: options.phoneNumberId ?? env['WS_PHONE_NUMBER_ID'],

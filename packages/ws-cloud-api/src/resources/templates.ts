@@ -1,31 +1,110 @@
 import { err, ok } from 'neverthrow'
 
 import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
+import type { Cursors } from '@/core/pagination'
 import type {
   CreatedTemplate,
   CreateTemplateRequest,
+  EditTemplateRequest,
   Template,
-  TemplateField
+  TemplateField,
+  TemplateStatus
 } from '@/types/templates'
 
-import { asRecord, asString } from '@/core/guards'
+import { asDate, asNumber, asRecords, asString } from '@/core/guards'
+import { collectPages, parseCursors } from '@/core/pagination'
 
-interface ListTemplatesInput<Field extends TemplateField = TemplateField> {
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const LIST_ALL_PAGE_SIZE = 100
+
+interface TemplateFieldsInput<Field extends TemplateField = TemplateField> {
   /** Return only these fields, plus the ID. Returns Meta's default ones when omitted. */
   fields?: readonly Field[]
+}
+
+interface ListAllTemplatesInput<
+  Field extends TemplateField = TemplateField
+> extends TemplateFieldsInput<Field> {
+  status?: TemplateStatus
   /** Templates per page. */
   limit?: number
+}
+
+interface ListTemplatesInput<
+  Field extends TemplateField = TemplateField
+> extends ListAllTemplatesInput<Field> {
   /** Cursor from the previous page. */
   after?: string
   before?: string
 }
 
-interface TemplatePage<T> {
+interface TemplatePage<T> extends Cursors {
   templates: T[]
-  /** Cursor of the next page. Missing on the last one. */
-  after?: string
-  /** Cursor of the previous page. Missing on the first one. */
-  before?: string
+}
+
+/** The whole template, or only the requested fields. */
+type SelectedTemplate<Field extends TemplateField> = [Field] extends [never]
+  ? Template
+  : Pick<Template, Field | 'id'>
+
+interface TemplateAnalyticsInput {
+  /** Up to 10. */
+  templateIds: string[]
+  /** First day, up to 90 days ago. A `Date`, or a day such as `2026-01-31`. */
+  start: Date | string
+  end: Date | string
+  /** Returns all of them when omitted. Meta has more for the Marketing Messages API. */
+  metrics?: ('SENT' | 'DELIVERED' | 'READ' | 'CLICKED' | 'COST' | (string & NonNullable<unknown>))[]
+  /** Returns the messages sent with Cloud API when omitted. */
+  productType?: 'CLOUD_API' | 'MARKETING_MESSAGES_LITE_API'
+  /** Use the time zone of the account instead of UTC. `start` and `end` must be days. */
+  useAccountTimezone?: boolean
+}
+
+/** Metrics of one template in one day. The ones that were not requested are missing. */
+interface TemplateAnalytics {
+  templateId: string
+  start?: Date
+  end?: Date
+  sent?: number
+  delivered?: number
+  read?: number
+  /** Clicks on each button. `type` is a value such as `quick_reply_button` or `url_button`. */
+  clicked: { type?: string; buttonText?: string; count?: number }[]
+  /** `type` is a value such as `amount_spent` or `cost_per_delivered`. */
+  cost: { type?: string; value?: number }[]
+  /** The metrics as Meta sent them. */
+  raw: Record<string, unknown>
+}
+
+/** Meta answers with Unix timestamps, or with days in the time zone of the account. */
+function parseDay(value: unknown): Date | undefined {
+  return typeof value === 'string' && DAY_PATTERN.test(value) ? new Date(value) : asDate(value)
+}
+
+function formatDay(value: Date | string): string | number {
+  return typeof value === 'string' ? value : Math.floor(value.getTime() / 1000)
+}
+
+function parseAnalytics(raw: Record<string, unknown>): TemplateAnalytics {
+  return {
+    clicked: asRecords(raw['clicked']).map((click) => ({
+      buttonText: asString(click['button_content']),
+      count: asNumber(click['count']),
+      type: asString(click['type'])
+    })),
+    cost: asRecords(raw['cost']).map((cost) => ({
+      type: asString(cost['type']),
+      value: asNumber(cost['value'])
+    })),
+    delivered: asNumber(raw['delivered']),
+    end: parseDay(raw['end']),
+    raw,
+    read: asNumber(raw['read']),
+    sent: asNumber(raw['sent']),
+    start: parseDay(raw['start']),
+    templateId: asString(raw['template_id']) ?? ''
+  }
 }
 
 /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-management */
@@ -40,7 +119,7 @@ class TemplatesResource {
   async list<Field extends TemplateField = never>(
     input: ListTemplatesInput<Field> = {},
     options: RequestOptions = {}
-  ): AsyncResult<TemplatePage<[Field] extends [never] ? Template : Pick<Template, Field | 'id'>>> {
+  ): AsyncResult<TemplatePage<SelectedTemplate<Field>>> {
     const businessAccountId = this.http.businessAccountId
     if (businessAccountId.isErr()) {
       return err(businessAccountId.error)
@@ -54,30 +133,48 @@ class TemplatesResource {
         after: input.after,
         before: input.before,
         fields: input.fields?.join(','),
-        limit: input.limit
+        limit: input.limit,
+        status: input.status?.toLowerCase()
       }
     })
 
-    return result.andThen(({ data, status }) => {
-      if (!Array.isArray(data.data)) {
-        return err({
-          code: 'INVALID_RESPONSE' as const,
-          message: 'Meta did not return a list of templates',
-          status
-        })
-      }
-      // Meta sends both cursors on every page. Only the links tell whether there are more.
-      const paging = asRecord(data.paging)
-      const cursors = asRecord(paging['cursors'])
-      return ok({
-        after: paging['next'] === undefined ? undefined : asString(cursors['after']),
-        before: paging['previous'] === undefined ? undefined : asString(cursors['before']),
-        templates: data.data
-      })
+    return result.andThen(({ data, status }) =>
+      Array.isArray(data.data)
+        ? ok({ ...parseCursors(data.paging), templates: data.data })
+        : err({
+            code: 'INVALID_RESPONSE' as const,
+            message: 'Meta did not return a list of templates',
+            status
+          })
+    )
+  }
+
+  /** Returns the templates of all the pages. Fails when any page fails. */
+  async listAll<Field extends TemplateField = never>(
+    input: ListAllTemplatesInput<Field> = {},
+    options: RequestOptions = {}
+  ): AsyncResult<SelectedTemplate<Field>[]> {
+    return collectPages(async (after) => {
+      const page = await this.list({ limit: LIST_ALL_PAGE_SIZE, ...input, after }, options)
+      return page.map(({ templates, after: next }) => ({ after: next, items: templates }))
     })
   }
 
-  /** Creates a template and sends it to review. */
+  async get<Field extends TemplateField = never>(
+    templateId: string,
+    input: TemplateFieldsInput<Field> = {},
+    options: RequestOptions = {}
+  ): AsyncResult<SelectedTemplate<Field>> {
+    const result = await this.http.json<SelectedTemplate<Field>>({
+      ...options,
+      method: 'GET',
+      path: `/${encodeURIComponent(templateId)}`,
+      query: { fields: input.fields?.join(',') }
+    })
+    return result.map(({ data }) => data)
+  }
+
+  /** Creates a template and sends it to review. Upload media examples with `uploads.create`. */
   async create(
     template: CreateTemplateRequest,
     options: RequestOptions = {}
@@ -109,7 +206,139 @@ class TemplatesResource {
         : ok(data)
     )
   }
+
+  /**
+   * Edits a template and sends it to review. The components replace all the existing ones.
+   *
+   * Only approved, rejected and paused templates can be edited, and approved ones only once a day
+   * and 10 times in 30 days.
+   */
+  async edit(
+    templateId: string,
+    changes: EditTemplateRequest,
+    options: RequestOptions = {}
+  ): AsyncResult<void> {
+    const valid = await this.http.validate('templates.edit', changes)
+    if (valid.isErr()) {
+      return err(valid.error)
+    }
+    const result = await this.http.json({
+      ...options,
+      body: changes,
+      method: 'POST',
+      path: `/${encodeURIComponent(templateId)}`
+    })
+    return result.map(() => undefined)
+  }
+
+  /**
+   * Deletes up to 100 templates by their IDs. If one of the IDs is not valid, none is deleted.
+   *
+   * After deleting an approved template, its name cannot be used again for 30 days.
+   */
+  async delete(templateIds: string[], options: RequestOptions = {}): AsyncResult<void> {
+    return this.deleteWhere({ hsm_ids: `[${templateIds.join(',')}]` }, options)
+  }
+
+  /** Deletes the templates with this name **in all languages**. */
+  async deleteByName(name: string, options: RequestOptions = {}): AsyncResult<void> {
+    return this.deleteWhere({ name }, options)
+  }
+
+  /**
+   * Returns the daily metrics of some templates. Fails with the `metaCode` 200007 until the account
+   * has enabled them with `enableAnalytics` or in WhatsApp Manager.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/analytics#template-analytics
+   */
+  async getAnalytics(
+    input: TemplateAnalyticsInput,
+    options: RequestOptions = {}
+  ): AsyncResult<TemplateAnalytics[]> {
+    const businessAccountId = this.http.businessAccountId
+    if (businessAccountId.isErr()) {
+      return err(businessAccountId.error)
+    }
+
+    return collectPages(async (after) => {
+      const result = await this.http.json<{ data?: unknown; paging?: unknown }>({
+        ...options,
+        method: 'GET',
+        path: `/${businessAccountId.value}/template_analytics`,
+        query: {
+          after,
+          end: formatDay(input.end),
+          granularity: 'DAILY',
+          metric_types: input.metrics?.join(','),
+          product_type: input.productType,
+          start: formatDay(input.start),
+          template_ids: `[${input.templateIds.join(',')}]`,
+          use_waba_timezone: input.useAccountTimezone
+        }
+      })
+
+      return result.andThen(({ data, status }) =>
+        Array.isArray(data.data)
+          ? ok({
+              after: parseCursors(data.paging).after,
+              items: asRecords(data.data)
+                .flatMap((group) => asRecords(group['data_points']))
+                .map(parseAnalytics)
+            })
+          : err({
+              code: 'INVALID_RESPONSE' as const,
+              message: 'Meta did not return the template analytics',
+              status
+            })
+      )
+    })
+  }
+
+  /**
+   * Enables template analytics for the account. **It cannot be undone**, and it lets Meta track the
+   * clicks on links and use anonymized chat data.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/analytics#confirming-template-analytics
+   */
+  async enableAnalytics(options: RequestOptions = {}): AsyncResult<void> {
+    const businessAccountId = this.http.businessAccountId
+    if (businessAccountId.isErr()) {
+      return err(businessAccountId.error)
+    }
+    const result = await this.http.json({
+      ...options,
+      method: 'POST',
+      path: `/${businessAccountId.value}`,
+      query: { is_enabled_for_insights: true }
+    })
+    return result.map(() => undefined)
+  }
+
+  private async deleteWhere(
+    query: { hsm_ids: string } | { name: string },
+    options: RequestOptions
+  ): AsyncResult<void> {
+    const businessAccountId = this.http.businessAccountId
+    if (businessAccountId.isErr()) {
+      return err(businessAccountId.error)
+    }
+    const result = await this.http.json({
+      ...options,
+      method: 'DELETE',
+      path: `/${businessAccountId.value}/message_templates`,
+      query
+    })
+    return result.map(() => undefined)
+  }
 }
 
 export { TemplatesResource }
-export type { ListTemplatesInput, TemplatePage }
+export type {
+  ListAllTemplatesInput,
+  ListTemplatesInput,
+  SelectedTemplate,
+  TemplateAnalytics,
+  TemplateAnalyticsInput,
+  TemplateFieldsInput,
+  TemplatePage
+}

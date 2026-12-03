@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Webhooks in `ws-cloud-api/webhooks`: `verifySignature`, `verifyChallenge`, `parseWebhook` and `parseFlowReply`.
 - Replies to a message (`replyTo`) and messages to a business-scoped user ID (`recipient`).
 - Timeouts, `AbortSignal`, optional retries, a token function, a custom `fetch` and the `onRequest` and `onResponse` hooks.
+- Templates: `listAll`, `get`, `edit`, `delete`, `deleteByName`, `getAnalytics` and `enableAnalytics`, a `status` filter, and the types of carousels and limited-time offers.
+- `uploads.create`, which returns the handle that templates with media need. It can continue an interrupted upload.
+- `tokens.inspect`, `tokens.exchange` and `tokens.createForSystemUser`.
+- The `appId` and `appSecret` options. With `appSecret`, requests include an `appsecret_proof`.
+- `decryptFlowRequest` in `ws-cloud-api/flows-endpoint`, to build the endpoint of a Flow.
 - `messages.markAsRead` and `media.delete`.
 - MIT license.
 

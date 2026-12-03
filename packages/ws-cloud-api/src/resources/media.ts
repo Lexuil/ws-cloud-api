@@ -4,7 +4,7 @@ import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
 
 import { asNumber, asString } from '@/core/guards'
 
-const MEDIA_TIMEOUT_MS = 120_000
+import { FILE_TIMEOUT_MS, getFilename, requireFileType } from './files'
 
 interface UploadMediaInput {
   /** The MIME type of the file must be set and match its content. */
@@ -26,7 +26,7 @@ interface DownloadedMedia extends Omit<MediaInfo, 'url'> {
 }
 
 function withMediaTimeout(options: RequestOptions): RequestOptions {
-  return { ...options, timeoutMs: options.timeoutMs ?? MEDIA_TIMEOUT_MS }
+  return { ...options, timeoutMs: options.timeoutMs ?? FILE_TIMEOUT_MS }
 }
 
 /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media */
@@ -46,19 +46,15 @@ class MediaResource {
     if (phoneNumberId.isErr()) {
       return err(phoneNumberId.error)
     }
-    if (file.type === '') {
-      const message = 'The file has no MIME type'
-      return err({
-        code: 'VALIDATION_ERROR',
-        issues: [{ message, path: ['file', 'type'] }],
-        message
-      })
+    const type = requireFileType(file)
+    if (type.isErr()) {
+      return err(type.error)
     }
 
     const body = new FormData()
     body.append('messaging_product', 'whatsapp')
-    body.append('type', file.type)
-    body.append('file', file, filename ?? (file instanceof File ? file.name : 'file'))
+    body.append('type', type.value)
+    body.append('file', file, getFilename(file, filename))
 
     const result = await this.http.json<{ id?: unknown }>({
       ...withMediaTimeout(options),

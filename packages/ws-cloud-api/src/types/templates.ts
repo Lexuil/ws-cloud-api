@@ -1,5 +1,8 @@
 type TemplateCategory = 'AUTHENTICATION' | 'MARKETING' | 'UTILITY'
 
+/** Allows values that Meta can add, and keeps the autocomplete of the known ones. */
+type OtherString = string & NonNullable<unknown>
+
 /** Meta adds statuses over time, so other values are possible. */
 type TemplateStatus =
   | 'APPROVED'
@@ -10,7 +13,9 @@ type TemplateStatus =
   | 'IN_APPEAL'
   | 'PENDING_DELETION'
   | 'ARCHIVED'
-  | (string & NonNullable<unknown>)
+  | 'DELETED'
+  | 'LIMIT_EXCEEDED'
+  | OtherString
 
 interface NamedExample {
   param_name: string
@@ -53,6 +58,8 @@ type TemplateButton =
   | { type: 'URL'; text: string; url: string; example?: string[] }
   | { type: 'PHONE_NUMBER'; text: string; phone_number: string }
   | { type: 'VOICE_CALL'; text: string }
+  | { type: 'CATALOG'; text: string }
+  | { type: 'MPM'; text: string }
   | { type: 'COPY_CODE'; example: string | string[] }
   | {
       type: 'FLOW'
@@ -78,8 +85,24 @@ interface TemplateButtons {
   buttons: TemplateButton[]
 }
 
+interface TemplateLimitedTimeOffer {
+  type: 'LIMITED_TIME_OFFER'
+  limited_time_offer: { text: string; has_expiration?: boolean }
+}
+
+interface TemplateCarousel {
+  type: 'CAROUSEL'
+  cards: { components: (TemplateHeader | TemplateBody | TemplateButtons)[] }[]
+}
+
 /** A part of a template, in the format that Meta uses. */
-type TemplateComponent = TemplateHeader | TemplateBody | TemplateFooter | TemplateButtons
+type TemplateComponent =
+  | TemplateHeader
+  | TemplateBody
+  | TemplateFooter
+  | TemplateButtons
+  | TemplateLimitedTimeOffer
+  | TemplateCarousel
 
 type TemplateParameterFormat = 'NAMED' | 'POSITIONAL'
 
@@ -94,8 +117,26 @@ interface Template {
   sub_category?: string
   previous_category?: string
   correct_category?: string
-  rejected_reason?: string
-  quality_score?: { score: string; date?: number }
+  rejected_reason?:
+    | 'ABUSIVE_CONTENT'
+    | 'CATEGORY_NOT_AVAILABLE'
+    | 'INCORRECT_CATEGORY'
+    | 'INVALID_FORMAT'
+    | 'NONE'
+    | 'PROMOTIONAL'
+    | 'SCAM'
+    | 'TAG_CONTENT_MISMATCH'
+    | OtherString
+  quality_score?: {
+    score: 'GREEN' | 'YELLOW' | 'RED' | 'UNKNOWN' | OtherString
+    reasons?: string[]
+    /** Unix timestamp in seconds. */
+    date?: number
+  }
+  health_status?: { can_send_message?: string }
+  /** Unix timestamp in seconds. */
+  last_updated_time?: number
+  source?: string
   message_send_ttl_seconds?: number
   library_template_name?: string
   cta_url_link_tracking_opted_out?: boolean
@@ -114,21 +155,30 @@ interface CreateTemplateRequest {
   message_send_ttl_seconds?: number
 }
 
+/** Changes to a template. The components replace all the existing ones. */
+type EditTemplateRequest = Partial<Omit<CreateTemplateRequest, 'name' | 'language'>> & {
+  /** Stop counting the clicks on the buttons. Meta also needs the current `category`. */
+  cta_url_link_tracking_opted_out?: boolean
+}
+
 type CreatedTemplate = Pick<Template, 'id' | 'status' | 'category'>
 
 export type {
   CreatedTemplate,
   CreateTemplateRequest,
+  EditTemplateRequest,
   NamedExample,
   Template,
   TemplateBody,
   TemplateButton,
   TemplateButtons,
+  TemplateCarousel,
   TemplateCategory,
   TemplateComponent,
   TemplateField,
   TemplateFooter,
   TemplateHeader,
+  TemplateLimitedTimeOffer,
   TemplateParameterFormat,
   TemplateStatus
 }

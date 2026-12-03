@@ -154,7 +154,15 @@ const schemas = {
     components: 'object[] > 0',
     language: nonEmpty,
     name: '/^[a-z0-9_]{1,512}$/'
-  })
+  }),
+  'templates.edit': type({
+    'category?': "'AUTHENTICATION' | 'MARKETING' | 'UTILITY' | undefined",
+    'components?': type('object[] > 0').or('undefined')
+  }).narrow(
+    (changes, context) =>
+      Object.values(changes).some((value) => value !== undefined) ||
+      context.mustBe('at least one change')
+  )
 } satisfies Schemas
 
 export { schemas }

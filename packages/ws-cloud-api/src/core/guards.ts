@@ -29,5 +29,11 @@ function asBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
-export { asBoolean, asNumber, asRecord, asRecords, asString, isRecord }
+/** Meta sends Unix timestamps in seconds, as numbers or strings. */
+function asDate(value: unknown): Date | undefined {
+  const seconds = asNumber(value)
+  return seconds === undefined ? undefined : new Date(seconds * 1000)
+}
+
+export { asBoolean, asDate, asNumber, asRecord, asRecords, asString, isRecord }
 export type { UnknownRecord }

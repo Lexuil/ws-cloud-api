@@ -1,7 +1,7 @@
 import type { UnknownRecord } from '@/core/guards'
 
 import { classifyError } from '@/core/errors'
-import { asBoolean, asNumber, asRecord, asRecords, asString, isRecord } from '@/core/guards'
+import { asBoolean, asDate, asNumber, asRecord, asRecords, asString, isRecord } from '@/core/guards'
 
 import type {
   IncomingMedia,
@@ -25,12 +25,6 @@ interface ChangeContext {
 }
 
 type ContactLookup = Pick<ChangeContext, 'contacts' | 'onlyContact'>
-
-/** Meta sends Unix timestamps in seconds, as strings. */
-function parseTimestamp(value: unknown): Date | undefined {
-  const seconds = asNumber(value)
-  return seconds === undefined ? undefined : new Date(seconds * 1000)
-}
 
 function parseErrors(value: unknown): WebhookError[] {
   return asRecords(value).map((error) => {
@@ -223,7 +217,7 @@ function parseMessage(
 ): MessageEvent | undefined {
   const messageId = asString(raw['id'])
   const messageType = asString(raw['type'])
-  const timestamp = parseTimestamp(raw['timestamp'])
+  const timestamp = asDate(raw['timestamp'])
   if (messageId === undefined || messageType === undefined || timestamp === undefined) {
     return undefined
   }
@@ -264,7 +258,7 @@ function parseStatus(
 ): StatusEvent | undefined {
   const messageId = asString(raw['id'])
   const status = asString(raw['status'])
-  const timestamp = parseTimestamp(raw['timestamp'])
+  const timestamp = asDate(raw['timestamp'])
   if (messageId === undefined || status === undefined || timestamp === undefined) {
     return undefined
   }
@@ -276,7 +270,7 @@ function parseStatus(
     conversation: isRecord(conversation)
       ? {
           category: asString(asRecord(conversation['origin'])['type']),
-          expiresAt: parseTimestamp(conversation['expiration_timestamp']),
+          expiresAt: asDate(conversation['expiration_timestamp']),
           id: asString(conversation['id'])
         }
       : undefined,

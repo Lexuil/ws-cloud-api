@@ -46,8 +46,8 @@ describe('arktype preset', () => {
   const media = { id: 'M' }
 
   it('accepts valid messages', async () => {
-    const fetch = mockFetch(...Array.from({ length: 14 }, () => json(SENT)))
-    const { messages } = makeClient(fetch, { schemas })
+    const fetch = mockFetch(...Array.from({ length: 15 }, () => json(SENT)))
+    const { messages, templates } = makeClient(fetch, { schemas })
     const header = { image: media, type: 'image' as const }
     const results = [
       await messages.sendText({ text: 'Hi', to }),
@@ -68,7 +68,8 @@ describe('arktype preset', () => {
       await messages.sendCtaUrl({ buttonText: 'Go', text: 'Hi', to, url: 'https://example.com' }),
       await messages.sendFlow({ buttonText: 'Start', flowId: 'F', text: 'Hi', to }),
       await messages.sendFlow({ buttonText: 'Start', flowName: 'F', text: 'Hi', to }),
-      await messages.sendAuthTemplate({ code: '123456', language: 'es', name: 'otp', to })
+      await messages.sendAuthTemplate({ code: '123456', language: 'es', name: 'otp', to }),
+      await templates.edit('1', { category: 'UTILITY' })
     ]
 
     expect(results.filter((result) => result.isErr())).toEqual([])
@@ -106,7 +107,9 @@ describe('arktype preset', () => {
         components: [{ text: 'Hi', type: 'BODY' }],
         language: 'es',
         name: 'Not Valid'
-      })
+      }),
+      await templates.edit('1', {}),
+      await templates.edit('1', { components: [] })
     ]
 
     expect(results.map((result) => (result.isErr() ? result.error.code : 'sent'))).toEqual(

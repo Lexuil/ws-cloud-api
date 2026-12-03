@@ -1,12 +1,21 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { WhatsAppClient } from 'ws-cloud-api'
 import { schemas } from 'ws-cloud-api/arktype'
 
 import { runCase } from './run'
 
 const to = process.env.PHONE_NUMBER_RECIPIENT ?? ''
-const { messages, templates } = WhatsAppClient.fromEnv({ schemas })
+const { messages, templates, uploads } = WhatsAppClient.fromEnv({ schemas })
 
 await runCase({
+  /** Needs the ID of a template as the second argument. */
+  analytics: async () =>
+    templates.getAnalytics({
+      end: new Date(),
+      start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      templateIds: [process.argv.at(3) ?? '']
+    }),
   auth: async () =>
     messages.sendAuthTemplate({ code: '123456', language: 'es', name: 'authentication_code', to }),
   create: async () =>
@@ -61,6 +70,7 @@ await runCase({
       to
     }),
   list: async () => templates.list(),
+  'list-all': async () => templates.listAll({ fields: ['name', 'status'] }),
   'list-names': async () => templates.list({ fields: ['name'] }),
   'list-pages': async () => {
     const first = await templates.list({ limit: 2 })
@@ -83,5 +93,12 @@ await runCase({
       name: 'named_parameters_test',
       to
     }),
-  text: async () => messages.sendTemplate({ language: 'en_US', name: 'hello_world', to })
+  text: async () => messages.sendTemplate({ language: 'en_US', name: 'hello_world', to }),
+  upload: async () =>
+    uploads.create({
+      file: new Blob([await readFile(path.join(import.meta.dirname, 'assets/kirby.jpg'))], {
+        type: 'image/jpeg'
+      }),
+      filename: 'kirby.jpg'
+    })
 })

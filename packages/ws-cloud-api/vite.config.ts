@@ -7,6 +7,7 @@ export default defineConfig({
     dts: true,
     entry: {
       arktype: 'src/schemas/arktype/index.ts',
+      'flows-endpoint': 'src/flows-endpoint/index.ts',
       index: 'src/index.ts',
       webhooks: 'src/webhooks/index.ts'
     },

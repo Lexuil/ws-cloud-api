@@ -103,7 +103,7 @@ type TemplateHeaderParameter =
 type TemplateButtonComponent = {
   type: 'button'
   /** Position of the button in the template, starting at 0. */
-  index: string
+  index: string | number
 } & (
   | { sub_type: 'url'; parameters: { type: 'text'; text: string; parameter_name?: string }[] }
   | { sub_type: 'quick_reply'; parameters: { type: 'payload'; payload: string }[] }
@@ -117,11 +117,27 @@ type TemplateButtonComponent = {
     }
 )
 
-/** Values for the variables of a template, in the format that Meta uses. */
-type TemplateMessageComponent =
+type TemplateCardComponent =
   | { type: 'header'; parameters: TemplateHeaderParameter[] }
   | { type: 'body'; parameters: TemplateParameter[] }
   | TemplateButtonComponent
+
+/** Values for the variables of a template, in the format that Meta uses. */
+type TemplateMessageComponent =
+  | TemplateCardComponent
+  | {
+      type: 'limited_time_offer'
+      parameters: {
+        type: 'limited_time_offer'
+        /** Unix timestamp in milliseconds. */
+        limited_time_offer: { expiration_time_ms: number }
+      }[]
+    }
+  | {
+      type: 'carousel'
+      /** `card_index` starts at 0. */
+      cards: { card_index: number; components: TemplateCardComponent[] }[]
+    }
 
 type InteractivePayload =
   | {
@@ -219,6 +235,7 @@ export type {
   ReplyButton,
   SentMessage,
   TemplateButtonComponent,
+  TemplateCardComponent,
   TemplateHeaderParameter,
   TemplateMessageComponent,
   TemplateParameter,

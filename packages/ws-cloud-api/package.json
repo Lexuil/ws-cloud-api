@@ -42,6 +42,10 @@
       "import": "./dist/arktype.mjs",
       "require": "./dist/arktype.cjs"
     },
+    "./flows-endpoint": {
+      "import": "./dist/flows-endpoint.mjs",
+      "require": "./dist/flows-endpoint.cjs"
+    },
     "./webhooks": {
       "import": "./dist/webhooks.mjs",
       "require": "./dist/webhooks.cjs"
@@ -57,7 +61,8 @@
     "typecheck": "tsc --noEmit",
     "smoke:media": "bun run ./scripts/smoke/media.ts",
     "smoke:messages": "bun run ./scripts/smoke/messages.ts",
-    "smoke:templates": "bun run ./scripts/smoke/templates.ts"
+    "smoke:templates": "bun run ./scripts/smoke/templates.ts",
+    "smoke:tokens": "bun run ./scripts/smoke/tokens.ts"
   },
   "dependencies": {
     "neverthrow": "8.2.0"

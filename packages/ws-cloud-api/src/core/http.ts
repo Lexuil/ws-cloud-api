@@ -8,6 +8,7 @@ import type { ApiError, ConfigError, WhatsAppError } from './errors'
 import { API_ORIGIN, DEFAULT_API_VERSION, DEFAULT_TIMEOUT_MS, normalizeApiVersion } from './config'
 import { classifyError } from './errors'
 import { asNumber, asRecord, asString, isRecord } from './guards'
+import { hmacSha256 } from './hmac'
 import { validate } from './validation'
 
 const DEFAULT_RETRY_DELAY_MS = 1000
@@ -26,8 +27,25 @@ interface ApiRequest extends RequestOptions {
   /** Path after the version, such as `/106540352242922/messages`. */
   path: string
   query?: Record<string, QueryValue>
-  /** Sent as JSON, unless it is a `FormData`. */
+  /** Sent as JSON, unless it is a `FormData` or a `Blob`. */
   body?: object
+}
+
+interface HttpRequest extends ApiRequest {
+  /**
+   * - `client`: the token of the client, or the one in `token`. This is the default.
+   * - `upload`: the same, with the scheme that the Resumable Upload API needs.
+   * - `app`: the app ID and secret.
+   * - `none`: no token.
+   */
+  auth?: 'client' | 'upload' | 'app' | 'none'
+  token?: string
+  headers?: Record<string, string>
+}
+
+interface Credentials {
+  authorization?: string
+  proof?: string
 }
 
 interface HttpResponse<T> {
@@ -113,6 +131,24 @@ class HttpClient {
     return this.requireOption('businessAccountId')
   }
 
+  get appId(): Result<string, ConfigError> {
+    return this.requireOption('appId')
+  }
+
+  get appSecret(): Result<string, ConfigError> {
+    return this.requireOption('appSecret')
+  }
+
+  async resolveToken(): Promise<Result<string, ConfigError>> {
+    const { token } = this.options
+    try {
+      const value = typeof token === 'function' ? await token() : token
+      return value ? ok(value) : err({ code: 'CONFIG_ERROR', message: 'The access token is empty' })
+    } catch (error: unknown) {
+      return err({ cause: error, code: 'CONFIG_ERROR', message: 'The "token" function failed' })
+    }
+  }
+
   /** Checks a body with the schema configured for the operation, if there is one. */
   async validate(name: SchemaName, body: object): AsyncResult<void> {
     const schema = this.options.schemas?.[name]
@@ -125,7 +161,7 @@ class HttpClient {
   }
 
   /** Calls an endpoint and returns its JSON object. The type is not checked at runtime. */
-  async json<T = unknown>(request: ApiRequest): AsyncResult<HttpResponse<T>> {
+  async json<T = unknown>(request: HttpRequest): AsyncResult<HttpResponse<T>> {
     const url = new URL(`${this.baseUrl}/${request.path.replace(/^\/+/, '')}`)
     for (const [key, value] of Object.entries(request.query ?? {})) {
       if (value !== undefined) {
@@ -163,7 +199,28 @@ class HttpClient {
     )
   }
 
-  private requireOption(name: 'phoneNumberId' | 'businessAccountId'): Result<string, ConfigError> {
+  /** Repeats an operation as many times as the client allows. */
+  async retry<T>(
+    isRetryable: (error: WhatsAppError) => boolean,
+    signal: AbortSignal | undefined,
+    run: (attempt: number) => AsyncResult<T>
+  ): AsyncResult<T> {
+    const attempts = 1 + Math.max(0, this.options.retry?.attempts ?? 0)
+    const baseDelayMs = this.options.retry?.baseDelayMs ?? DEFAULT_RETRY_DELAY_MS
+
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await run(attempt)
+      if (result.isOk() || attempt >= attempts || !isRetryable(result.error)) {
+        return result
+      }
+      // Up to 25% extra, so that parallel requests do not retry at the same moment.
+      await wait(baseDelayMs * 2 ** (attempt - 1) * (1 + Math.random() / 4), signal)
+    }
+  }
+
+  private requireOption(
+    name: 'phoneNumberId' | 'businessAccountId' | 'appId' | 'appSecret'
+  ): Result<string, ConfigError> {
     const value = this.options[name]
     return value === undefined || value === ''
       ? err({
@@ -175,50 +232,54 @@ class HttpClient {
 
   private async execute<T>(
     url: URL,
-    request: ApiRequest,
+    request: HttpRequest,
     read: (response: Response) => AsyncResult<T>
   ): AsyncResult<T> {
-    const attempts = 1 + Math.max(0, this.options.retry?.attempts ?? 0)
-    const baseDelayMs = this.options.retry?.baseDelayMs ?? DEFAULT_RETRY_DELAY_MS
-
-    for (let attempt = 1; ; attempt += 1) {
-      const result = await this.attempt(url, request, attempt, read)
-      if (result.isOk() || attempt >= attempts || !canRetry(result.error, request.method)) {
-        return result
-      }
-      // Up to 25% extra, so that parallel requests do not retry at the same moment.
-      await wait(baseDelayMs * 2 ** (attempt - 1) * (1 + Math.random() / 4), request.signal)
-    }
+    return this.retry(
+      (error) => canRetry(error, request.method),
+      request.signal,
+      async (attempt) => this.attempt(url, request, attempt, read)
+    )
   }
 
   private async attempt<T>(
     url: URL,
-    request: ApiRequest,
+    request: HttpRequest,
     attempt: number,
     read: (response: Response) => AsyncResult<T>
   ): AsyncResult<T> {
-    const token = await this.resolveToken()
-    if (token.isErr()) {
-      return err(token.error)
+    const credentials = await this.resolveCredentials(request)
+    if (credentials.isErr()) {
+      return err(credentials.error)
+    }
+    const { authorization, proof } = credentials.value
+    if (proof !== undefined && url.origin === API_ORIGIN) {
+      url.searchParams.set('appsecret_proof', proof)
     }
 
     const timeout = AbortSignal.timeout(
       request.timeoutMs ?? this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     )
-    const form = request.body instanceof FormData ? request.body : undefined
-    const headers: Record<string, string> = { Authorization: `Bearer ${token.value}` }
-    if (request.body !== undefined && form === undefined) {
+    const { body } = request
+    const rawBody = body instanceof FormData || body instanceof Blob ? body : undefined
+    const headers: Record<string, string> = { ...request.headers }
+    if (authorization !== undefined) {
+      headers['Authorization'] = authorization
+    }
+    if (body !== undefined && rawBody === undefined) {
       headers['Content-Type'] = 'application/json'
     }
 
-    const info: RequestInfo = { attempt, method: request.method, path: request.path }
+    // The query of a path can contain secrets.
+    const [path] = request.path.split('?')
+    const info: RequestInfo = { attempt, method: request.method, path }
     const startedAt = performance.now()
     let status: number | undefined = undefined
 
     notify(this.options.onRequest, info)
     try {
       const response = await (this.options.fetch ?? globalThis.fetch)(url, {
-        body: form ?? JSON.stringify(request.body),
+        body: rawBody ?? JSON.stringify(body),
         headers,
         method: request.method,
         signal: request.signal === undefined ? timeout : AbortSignal.any([request.signal, timeout])
@@ -247,13 +308,35 @@ class HttpClient {
     }
   }
 
-  private async resolveToken(): Promise<Result<string, ConfigError>> {
-    const { token } = this.options
+  private async resolveCredentials(
+    request: HttpRequest
+  ): Promise<Result<Credentials, ConfigError>> {
+    const { auth = 'client' } = request
+    if (auth === 'none') {
+      return ok({})
+    }
+    if (auth === 'app') {
+      return this.appId.andThen((appId) =>
+        this.appSecret.map((appSecret) => ({ authorization: `Bearer ${appId}|${appSecret}` }))
+      )
+    }
+
+    const token = request.token === undefined ? await this.resolveToken() : ok(request.token)
+    if (token.isErr()) {
+      return err(token.error)
+    }
+    const { appSecret } = this.options
     try {
-      const value = typeof token === 'function' ? await token() : token
-      return value ? ok(value) : err({ code: 'CONFIG_ERROR', message: 'The access token is empty' })
+      return ok({
+        authorization: `${auth === 'upload' ? 'OAuth' : 'Bearer'} ${token.value}`,
+        proof: appSecret ? await hmacSha256(appSecret, token.value) : undefined
+      })
     } catch (error: unknown) {
-      return err({ cause: error, code: 'CONFIG_ERROR', message: 'The "token" function failed' })
+      return err({
+        cause: error,
+        code: 'CONFIG_ERROR',
+        message: 'Could not use "appSecret" to sign the request'
+      })
     }
   }
 }
