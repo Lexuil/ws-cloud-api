@@ -143,6 +143,24 @@ const productSections = type({
     return products <= 30 || context.mustBe('at most 30 products in total')
   })
 
+const flowCategory = type.enumerated(
+  'SIGN_UP',
+  'SIGN_IN',
+  'APPOINTMENT_BOOKING',
+  'LEAD_GENERATION',
+  'CONTACT_US',
+  'CUSTOMER_SUPPORT',
+  'SURVEY',
+  'OTHER'
+)
+
+function hasChanges(changes: object, context: { mustBe: (expected: string) => false }): boolean {
+  return (
+    Object.values(changes).some((value) => value !== undefined) ||
+    context.mustBe('at least one change')
+  )
+}
+
 /**
  * Checks the limits that Meta documents before sending a request. Pass them to the client, and
  * replace any of them with your own from another library.
@@ -151,6 +169,25 @@ const productSections = type({
  * new WhatsAppClient({ token, phoneNumberId, schemas })
  */
 const schemas = {
+  'flows.create': type({
+    categories: flowCategory.array().atLeastLength(1),
+    'clone_flow_id?': 'string > 0 | undefined',
+    'endpoint_uri?': 'string.url | undefined',
+    'flow_json?': 'string.json | undefined',
+    name: nonEmpty,
+    'publish?': 'boolean | undefined'
+  }).narrow(
+    (flow, context) =>
+      flow.publish !== true ||
+      flow.flow_json !== undefined ||
+      context.mustBe('a Flow with JSON to be published')
+  ),
+  'flows.update': type({
+    'application_id?': 'string > 0 | undefined',
+    'categories?': flowCategory.array().atLeastLength(1).or('undefined'),
+    'endpoint_uri?': 'string.url | undefined',
+    'name?': 'string > 0 | undefined'
+  }).narrow(hasChanges),
   'messages.audio': request.and({
     audio: media.and({ 'voice?': 'boolean | undefined' }),
     type: "'audio'"
@@ -294,6 +331,21 @@ const schemas = {
     type: "'text'"
   }),
   'messages.video': request.and({ type: "'video'", video: mediaWithCaption }),
+  'profile.update': type({
+    'about?': 'string | undefined',
+    'address?': 'string <= 256 | undefined',
+    'description?': 'string | undefined',
+    'email?': 'string | undefined',
+    messaging_product: "'whatsapp'",
+    'profile_picture_handle?': 'string > 0 | undefined',
+    'vertical?': 'string > 0 | undefined',
+    'websites?': 'string[] | undefined'
+  }),
+  'qrCodes.save': type({
+    'code?': 'string > 0 | undefined',
+    'generate_qr_image?': "'SVG' | 'PNG' | undefined",
+    prefilled_message: '0 < string <= 140'
+  }),
   'templates.create': type({
     category: "'AUTHENTICATION' | 'MARKETING' | 'UTILITY'",
     components: 'object[] > 0',
@@ -303,11 +355,7 @@ const schemas = {
   'templates.edit': type({
     'category?': "'AUTHENTICATION' | 'MARKETING' | 'UTILITY' | undefined",
     'components?': type('object[] > 0').or('undefined')
-  }).narrow(
-    (changes, context) =>
-      Object.values(changes).some((value) => value !== undefined) ||
-      context.mustBe('at least one change')
-  )
+  }).narrow(hasChanges)
 } satisfies Schemas
 
 export { schemas }

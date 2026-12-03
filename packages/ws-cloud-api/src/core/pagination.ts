@@ -1,6 +1,9 @@
+import type { Result } from 'neverthrow'
+
 import { err, ok } from 'neverthrow'
 
-import type { AsyncResult } from './http'
+import type { InvalidResponseError } from './errors'
+import type { AsyncResult, HttpResponse } from './http'
 
 import { asRecord, asString } from './guards'
 
@@ -19,6 +22,27 @@ function parseCursors(value: unknown): Cursors {
     after: paging['next'] === undefined ? undefined : asString(cursors['after']),
     before: paging['previous'] === undefined ? undefined : asString(cursors['before'])
   }
+}
+
+interface PageInput {
+  /** Items per page. */
+  limit?: number
+  /** Cursor from the previous page. */
+  after?: string
+  before?: string
+}
+
+/** Reads a list. The type of the items is not checked at runtime. */
+function parsePage<T>({
+  data,
+  status
+}: HttpResponse<{ data?: T[]; paging?: unknown }>): Result<
+  Cursors & { items: T[] },
+  InvalidResponseError
+> {
+  return Array.isArray(data.data)
+    ? ok({ ...parseCursors(data.paging), items: data.data })
+    : err({ code: 'INVALID_RESPONSE', message: 'Meta did not return a list', status })
 }
 
 /** Requests pages until the last one. Fails when any of them fails. */
@@ -44,5 +68,5 @@ async function collectPages<T>(
   }
 }
 
-export { collectPages, parseCursors }
-export type { Cursors }
+export { collectPages, parseCursors, parsePage }
+export type { Cursors, PageInput }

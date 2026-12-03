@@ -1,4 +1,7 @@
-import type { ErrorCategory } from '@/core/errors'
+import type { ErrorDetails } from '@/core/errors'
+
+/** Allows values that Meta can add, and keeps the autocomplete of the known ones. */
+type OtherString = string & NonNullable<unknown>
 
 /** A user in a webhook. Meta can omit the phone number, so prefer `userId` as the identifier. */
 interface WebhookUser {
@@ -13,14 +16,7 @@ interface WebhookUser {
 }
 
 /** An error reported by Meta in a webhook. */
-interface WebhookError {
-  metaCode?: number
-  title?: string
-  message?: string
-  details?: string
-  category: ErrorCategory
-  retryable: boolean
-}
+type WebhookError = ErrorDetails
 
 interface IncomingMedia {
   /** Download it with `client.media.download(mediaId)` within 7 days. */
@@ -250,15 +246,184 @@ interface ErrorEvent extends PhoneNumberEventBase {
 /** The library does not cover this webhook field yet, or the content is not the expected one. */
 interface UnknownEvent extends WebhookEventBase {
   type: 'unknown'
-  /** Such as `message_template_status_update`. */
+  /** Such as `calls`. */
   field: string
 }
 
-type WebhookEvent = MessageEvent | StatusEvent | ErrorEvent | UnknownEvent
+/** A user chose whether to receive your marketing messages. Meta blocks them after a `stop`. */
+interface UserPreferenceEvent extends PhoneNumberEventBase {
+  type: 'userPreference'
+  user: WebhookUser
+  preference: 'stop' | 'resume' | OtherString
+  /** Always `marketing_messages` for now. */
+  category?: string
+  details?: string
+  timestamp?: Date
+}
+
+interface AccountEventBase extends WebhookEventBase {
+  /** When Meta sent the event. */
+  timestamp?: Date
+}
+
+interface TemplateEventBase extends AccountEventBase {
+  templateId: string
+  name?: string
+  language?: string
+}
+
+/** The status of a template changed. */
+interface TemplateStatusEvent extends TemplateEventBase {
+  type: 'templateStatus'
+  /** Such as `APPROVED`, `REJECTED`, `PAUSED` or `DISABLED`. */
+  status: string
+  category?: string
+  /** Why it was rejected, such as `INVALID_FORMAT`. It can be `NONE`. */
+  reason?: string
+  /** What is wrong with the format, and how to fix it. */
+  rejection?: { reason?: string; recommendation?: string }
+  /** Details of a pause or of its end. `title` is a value such as `FIRST_PAUSE`. */
+  pause?: { title?: string; description?: string }
+  disabledAt?: Date
+}
+
+/** The quality of a template changed. Meta pauses the ones with low quality. */
+interface TemplateQualityEvent extends TemplateEventBase {
+  type: 'templateQuality'
+  quality: 'GREEN' | 'YELLOW' | 'RED' | 'UNKNOWN' | OtherString
+  previousQuality?: string
+}
+
+/** The category of a template changed, or is going to change. It affects its price. */
+interface TemplateCategoryEvent extends TemplateEventBase {
+  type: 'templateCategory'
+  /** The current category. */
+  category: string
+  /** Only when it already changed. */
+  previousCategory?: string
+  /** The category that it is going to have. Only when it did not change yet. */
+  nextCategory?: string
+  changesAt?: Date
+}
+
+/** The status of a Flow changed, or its endpoint has problems. */
+interface FlowEvent extends AccountEventBase {
+  type: 'flow'
+  flowId: string
+  /** Such as `FLOW_STATUS_CHANGE`, `ENDPOINT_ERROR_RATE` or `ENDPOINT_AVAILABILITY`. */
+  event: string
+  message?: string
+  status?: string
+  previousStatus?: string
+  /** Only in the alerts about performance. Their metrics are in `raw`. */
+  alertState?: 'ACTIVATED' | 'DEACTIVATED' | OtherString
+  /** Only when the version of the Flow is about to expire. */
+  warning?: string
+}
+
+/** Meta reviewed the display name of a phone number. */
+interface PhoneNumberNameEvent extends AccountEventBase {
+  type: 'phoneNumberName'
+  displayPhoneNumber?: string
+  decision: 'APPROVED' | 'DEFERRED' | 'PENDING' | 'REJECTED' | OtherString
+  name?: string
+  rejectionReason?: string
+}
+
+/** The messaging limit or the throughput of a phone number changed. */
+interface PhoneNumberQualityEvent extends AccountEventBase {
+  type: 'phoneNumberQuality'
+  displayPhoneNumber?: string
+  /** Such as `THROUGHPUT_UPGRADE`. */
+  event: string
+  /** Such as `TIER_10K`. */
+  limit?: string
+  previousLimit?: string
+}
+
+/** Someone changed or asked to remove the PIN of a phone number in WhatsApp Manager. */
+interface SecurityEvent extends AccountEventBase {
+  type: 'security'
+  displayPhoneNumber?: string
+  /** Such as `PIN_CHANGED` or `PIN_RESET_REQUEST`. */
+  event: string
+  /** Meta Business Suite user. Only when they asked to remove the PIN. */
+  requesterId?: string
+}
+
+/** Something changed in the account, such as a restriction or a partner. */
+interface AccountUpdateEvent extends AccountEventBase {
+  type: 'accountUpdate'
+  /** Such as `ACCOUNT_RESTRICTION`, `ACCOUNT_VIOLATION` or `DISABLED_UPDATE`. */
+  event: string
+  /** Only in the events about one phone number. */
+  displayPhoneNumber?: string
+  /** What the account cannot do. Only in `ACCOUNT_RESTRICTION`. */
+  restrictions: { type?: string; expiresAt?: Date; remediation?: string }[]
+  /** Only in `ACCOUNT_VIOLATION`. */
+  violationType?: string
+  /** Only in `DISABLED_UPDATE`. `state` is a value such as `DISABLE` or `REINSTATE`. */
+  ban?: { state?: string; date?: string }
+}
+
+/** Meta reviewed the account. */
+interface AccountReviewEvent extends AccountEventBase {
+  type: 'accountReview'
+  decision: 'APPROVED' | 'REJECTED' | 'PENDING' | 'DEFERRED' | OtherString
+}
+
+/** A notice about the limits, the official status or the profile of the business. */
+interface AccountAlertEvent extends AccountEventBase {
+  type: 'accountAlert'
+  alertType: string
+  severity?: 'CRITICAL' | 'WARNING' | 'INFORMATIONAL' | OtherString
+  status?: string
+  description?: string
+  /** Such as `BUSINESS` or `PHONE_NUMBER`. */
+  entityType?: string
+  entityId?: string
+}
+
+/** The limits of the business changed. */
+interface BusinessCapabilityEvent extends AccountEventBase {
+  type: 'businessCapability'
+  /** Such as `TIER_10K` or `TIER_UNLIMITED`. */
+  messagingLimit?: string
+  maxPhoneNumbersPerBusiness?: number
+  maxPhoneNumbersPerAccount?: number
+}
+
+type AccountEvent =
+  | TemplateStatusEvent
+  | TemplateQualityEvent
+  | TemplateCategoryEvent
+  | FlowEvent
+  | PhoneNumberNameEvent
+  | PhoneNumberQualityEvent
+  | SecurityEvent
+  | AccountUpdateEvent
+  | AccountReviewEvent
+  | AccountAlertEvent
+  | BusinessCapabilityEvent
+
+type WebhookEvent =
+  | MessageEvent
+  | StatusEvent
+  | ErrorEvent
+  | UserPreferenceEvent
+  | AccountEvent
+  | UnknownEvent
 
 export type {
+  AccountAlertEvent,
+  AccountEvent,
+  AccountEventBase,
+  AccountReviewEvent,
+  AccountUpdateEvent,
   AddressReplyContent,
+  BusinessCapabilityEvent,
   ErrorEvent,
+  FlowEvent,
   FlowReplyContent,
   IncomingMedia,
   MessageContent,
@@ -267,9 +432,16 @@ export type {
   MessageReferral,
   MessageStatus,
   OrderedProduct,
+  PhoneNumberNameEvent,
+  PhoneNumberQualityEvent,
   ReceivedContact,
+  SecurityEvent,
   StatusEvent,
+  TemplateCategoryEvent,
+  TemplateQualityEvent,
+  TemplateStatusEvent,
   UnknownEvent,
+  UserPreferenceEvent,
   WebhookError,
   WebhookEvent,
   WebhookUser

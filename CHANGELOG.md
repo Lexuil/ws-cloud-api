@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Messages: stickers, locations, reactions, carousels, products, product lists, catalogs, and requests for a location, an address or contact information.
 - Webhooks: `location`, `contacts`, `order`, `product`, `addressReply`, `system`, `edit` and `revoke` contents, and the `groupId` of messages from groups.
 - Templates: product headers, and the buttons for catalogs, products and contact information.
+- `flows`, to create, edit, publish and retire Flows, and to set the key that encrypts their requests.
+- `phoneNumbers`, `profile`, `blockedUsers` and `qrCodes`.
+- `webhooks`, to choose the apps and URLs that receive them.
+- Webhooks about templates, Flows, phone numbers, the account, and the marketing preferences of users.
 - MIT license.
 
 ### Changed

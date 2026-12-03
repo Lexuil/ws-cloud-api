@@ -362,22 +362,14 @@ describe('parseWebhook', () => {
     )
     const body = {
       ...first,
-      entry: [
-        ...first.entry,
-        { changes: [change({ event: 'APPROVED' }, 'message_template_status_update')], id: 'OTHER' }
-      ]
+      entry: [...first.entry, { changes: [change({ event: 'NEW' }, 'new_field')], id: 'OTHER' }]
     }
 
     expect(parseWebhook(body)).toMatchObject([
       { from: { name: 'NAME' }, messageId: 'wamid.1' },
       { from: { name: 'OTHER' }, messageId: 'wamid.2' },
       { messageId: 'wamid.3', phoneNumberId: 'OTHER_PHONE', status: 'read', type: 'status' },
-      {
-        businessAccountId: 'OTHER',
-        field: 'message_template_status_update',
-        raw: { event: 'APPROVED' },
-        type: 'unknown'
-      }
+      { businessAccountId: 'OTHER', field: 'new_field', raw: { event: 'NEW' }, type: 'unknown' }
     ])
   })
 

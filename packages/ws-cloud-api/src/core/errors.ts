@@ -1,5 +1,7 @@
 import type { StandardSchemaV1 } from './standard-schema'
 
+import { asNumber, asRecord, asRecords, asString } from './guards'
+
 /**
  * What an error from Meta means for the caller:
  *
@@ -21,6 +23,16 @@ type ErrorCategory =
   | 'temporary'
   | 'invalid_request'
   | 'other'
+
+/** An error that Meta reports inside a webhook or next to a result. */
+interface ErrorDetails {
+  metaCode?: number
+  title?: string
+  message?: string
+  details?: string
+  category: ErrorCategory
+  retryable: boolean
+}
 
 /** Meta rejected the request. */
 interface ApiError {
@@ -104,7 +116,10 @@ const codesByCategory: [category: ErrorCategory, codes: number[]][] = [
     ]
   ],
   ['rate_limit', [4, 80_007, 130_429, 131_048, 131_056, 131_064, 133_016]],
-  ['temporary', [2, 131_000, 131_016, 131_057, 133_004, 133_015, 134_101, 2_494_100]],
+  [
+    'temporary',
+    [2, 131_000, 131_016, 131_057, 133_004, 133_015, 134_101, 139_102, 139_103, 2_494_100]
+  ],
   ['undeliverable', [130_403, 130_472, 131_021, 131_026, 131_049, 131_050, 131_066]],
   ['window_closed', [131_047]]
 ]
@@ -150,15 +165,31 @@ function classifyError(
   return { category, retryable }
 }
 
+function parseErrorDetails(value: unknown): ErrorDetails[] {
+  return asRecords(value).map((error) => {
+    const metaCode = asNumber(error['code'])
+    const { category, retryable } = classifyError(metaCode)
+    return {
+      category,
+      details: asString(asRecord(error['error_data'])['details']),
+      message: asString(error['message']),
+      metaCode,
+      retryable,
+      title: asString(error['title'])
+    }
+  })
+}
+
 export type {
   AbortedError,
   ApiError,
   ConfigError,
   ErrorCategory,
+  ErrorDetails,
   InvalidResponseError,
   NetworkError,
   TimeoutError,
   ValidationError,
   WhatsAppError
 }
-export { classifyError }
+export { classifyError, parseErrorDetails }

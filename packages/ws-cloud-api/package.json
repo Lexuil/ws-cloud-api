@@ -59,6 +59,7 @@
     "test": "vp test run",
     "test:watch": "vp test",
     "typecheck": "tsc --noEmit",
+    "smoke:admin": "bun run ./scripts/smoke/admin.ts",
     "smoke:media": "bun run ./scripts/smoke/media.ts",
     "smoke:messages": "bun run ./scripts/smoke/messages.ts",
     "smoke:templates": "bun run ./scripts/smoke/templates.ts",

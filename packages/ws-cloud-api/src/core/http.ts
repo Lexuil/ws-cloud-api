@@ -27,7 +27,7 @@ interface ApiRequest extends RequestOptions {
   /** Path after the version, such as `/106540352242922/messages`. */
   path: string
   query?: Record<string, QueryValue>
-  /** Sent as JSON, unless it is a `FormData` or a `Blob`. */
+  /** Sent as JSON, unless it is a `FormData`, a `URLSearchParams` or a `Blob`. */
   body?: object
 }
 
@@ -41,6 +41,8 @@ interface HttpRequest extends ApiRequest {
   auth?: 'client' | 'upload' | 'app' | 'none'
   token?: string
   headers?: Record<string, string>
+  /** Tells whether an error response has a result too, as when only some items failed. */
+  hasResult?: (body: unknown) => boolean
 }
 
 interface Credentials {
@@ -183,8 +185,25 @@ class HttpClient {
     })
   }
 
+  /** Calls an endpoint that only tells whether it worked. */
+  async command(request: HttpRequest): AsyncResult<void> {
+    const result = await this.json<{ success?: unknown }>(request)
+    return result.andThen(({ data, status }) =>
+      data.success === false
+        ? err({
+            code: 'INVALID_RESPONSE' as const,
+            message: 'Meta answered that the operation did not succeed',
+            status
+          })
+        : ok()
+    )
+  }
+
   /** Downloads a file from a URL returned by Meta. */
-  async blob(url: string, options: RequestOptions): AsyncResult<HttpResponse<Blob>> {
+  async blob(
+    url: string,
+    options: RequestOptions & Pick<HttpRequest, 'auth'>
+  ): AsyncResult<HttpResponse<Blob>> {
     const parsed = URL.canParse(url) ? new URL(url) : undefined
     if (parsed?.protocol !== 'https:') {
       return err({
@@ -261,7 +280,10 @@ class HttpClient {
       request.timeoutMs ?? this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     )
     const { body } = request
-    const rawBody = body instanceof FormData || body instanceof Blob ? body : undefined
+    const rawBody =
+      body instanceof FormData || body instanceof URLSearchParams || body instanceof Blob
+        ? body
+        : undefined
     const headers: Record<string, string> = { ...request.headers }
     if (authorization !== undefined) {
       headers['Authorization'] = authorization
@@ -287,7 +309,9 @@ class HttpClient {
       status = response.status
 
       // Awaited here so that a connection lost while reading the body is handled below.
-      return response.ok
+      const isAccepted =
+        response.ok || request.hasResult?.(await readJson(response.clone())) === true
+      return isAccepted
         ? await read(response)
         : err(toApiError(response.status, await readJson(response)))
     } catch (error: unknown) {

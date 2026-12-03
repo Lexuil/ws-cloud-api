@@ -11,7 +11,14 @@ type TokenSource = string | (() => string | Promise<string>)
  * Operations that can be validated before they are sent. Interactive messages use their own type,
  * such as `messages.interactive.button`.
  */
-type SchemaName = `messages.${string}` | 'templates.create' | 'templates.edit'
+type SchemaName =
+  | `messages.${string}`
+  | 'flows.create'
+  | 'flows.update'
+  | 'profile.update'
+  | 'qrCodes.save'
+  | 'templates.create'
+  | 'templates.edit'
 
 type Schemas = Partial<Record<SchemaName, StandardSchemaV1>>
 
@@ -39,9 +46,9 @@ interface ResponseInfo extends RequestInfo {
 
 interface WhatsAppClientOptions {
   token: TokenSource
-  /** Needed to send messages and upload media. */
+  /** Needed for everything that belongs to a phone number, such as messages and media. */
   phoneNumberId?: string
-  /** WhatsApp Business Account ID. Needed to manage templates. */
+  /** WhatsApp Business Account ID. Needed to manage templates, Flows and subscriptions. */
   businessAccountId?: string
   /** Meta app ID. Needed to upload template examples and to manage tokens. */
   appId?: string

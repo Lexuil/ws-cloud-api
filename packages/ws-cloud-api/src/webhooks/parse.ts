@@ -1,9 +1,10 @@
 import type { UnknownRecord } from '@/core/guards'
 
-import { classifyError } from '@/core/errors'
+import { parseErrorDetails } from '@/core/errors'
 import { asBoolean, asDate, asNumber, asRecord, asRecords, asString, isRecord } from '@/core/guards'
 
 import type {
+  AccountEventBase,
   IncomingMedia,
   MessageContent,
   MessageContext,
@@ -11,10 +12,12 @@ import type {
   MessageReferral,
   ReceivedContact,
   StatusEvent,
-  WebhookError,
+  UserPreferenceEvent,
   WebhookEvent,
   WebhookUser
 } from './types'
+
+import { parseAccountEvent } from './parse-account'
 
 interface ChangeContext {
   businessAccountId?: string
@@ -26,21 +29,6 @@ interface ChangeContext {
 }
 
 type ContactLookup = Pick<ChangeContext, 'contacts' | 'onlyContact'>
-
-function parseErrors(value: unknown): WebhookError[] {
-  return asRecords(value).map((error) => {
-    const metaCode = asNumber(error['code'])
-    const { category, retryable } = classifyError(metaCode)
-    return {
-      category,
-      details: asString(asRecord(error['error_data'])['details']),
-      message: asString(error['message']),
-      metaCode,
-      retryable,
-      title: asString(error['title'])
-    }
-  })
-}
 
 function findContact(
   { contacts, onlyContact }: ContactLookup,
@@ -320,7 +308,7 @@ function parseKnownContent(type: string, message: UnknownRecord): MessageContent
     }
     case 'unsupported': {
       return {
-        errors: parseErrors(message['errors']),
+        errors: parseErrorDetails(message['errors']),
         type,
         unsupportedType: asString(value['type'])
       }
@@ -440,7 +428,7 @@ function parseStatus(
           id: asString(conversation['id'])
         }
       : undefined,
-    errors: parseErrors(raw['errors']),
+    errors: parseErrorDetails(raw['errors']),
     messageId,
     pricing: isRecord(pricing)
       ? {
@@ -458,7 +446,36 @@ function parseStatus(
   }
 }
 
-function parseChange(change: UnknownRecord, businessAccountId: string | undefined): WebhookEvent[] {
+function parseUserPreference(
+  raw: UnknownRecord,
+  { contacts, onlyContact, ...base }: ChangeContext
+): UserPreferenceEvent | undefined {
+  const preference = asString(raw['value'])
+  return preference === undefined
+    ? undefined
+    : {
+        ...base,
+        category: asString(raw['category']),
+        details: asString(raw['detail']),
+        preference,
+        raw,
+        timestamp: asDate(raw['timestamp']),
+        type: 'userPreference',
+        user: parseUser(
+          { contacts, onlyContact },
+          {
+            parentUserId: asString(raw['parent_user_id']),
+            phone: asString(raw['wa_id']),
+            userId: asString(raw['user_id'])
+          }
+        )
+      }
+}
+
+function parseChange(
+  change: UnknownRecord,
+  { businessAccountId, timestamp }: Pick<AccountEventBase, 'businessAccountId' | 'timestamp'>
+): WebhookEvent[] {
   const field = asString(change['field']) ?? 'unknown'
   const value = asRecord(change['value'])
   const metadata = asRecord(value['metadata'])
@@ -470,13 +487,16 @@ function parseChange(change: UnknownRecord, businessAccountId: string | undefine
     type: 'unknown'
   })
 
-  if (field !== 'messages' || phoneNumberId === undefined) {
-    return [toUnknown(value)]
+  if ((field !== 'messages' && field !== 'user_preferences') || phoneNumberId === undefined) {
+    return [
+      parseAccountEvent(field, { businessAccountId, raw: value, timestamp }) ?? toUnknown(value)
+    ]
   }
 
   const contacts = asRecords(value['contacts'])
   const messages = asRecords(value['messages'])
   const statuses = asRecords(value['statuses'])
+  const preferences = asRecords(value['user_preferences'])
   const base = {
     businessAccountId,
     displayPhoneNumber: asString(metadata['display_phone_number']),
@@ -486,14 +506,17 @@ function parseChange(change: UnknownRecord, businessAccountId: string | undefine
     ...base,
     contacts,
     onlyContact:
-      contacts.length === 1 && messages.length + statuses.length === 1 ? contacts[0] : undefined
+      contacts.length === 1 && messages.length + statuses.length + preferences.length === 1
+        ? contacts[0]
+        : undefined
   }
   const events: WebhookEvent[] = [
     ...messages.map((raw) => parseMessage(raw, context) ?? toUnknown(raw)),
-    ...statuses.map((raw) => parseStatus(raw, context) ?? toUnknown(raw))
+    ...statuses.map((raw) => parseStatus(raw, context) ?? toUnknown(raw)),
+    ...preferences.map((raw) => parseUserPreference(raw, context) ?? toUnknown(raw))
   ]
 
-  const errors = parseErrors(value['errors'])
+  const errors = parseErrorDetails(value['errors'])
   if (errors.length > 0) {
     events.push({ ...base, errors, raw: value, type: 'error' })
   }
@@ -508,14 +531,19 @@ function parseChange(change: UnknownRecord, businessAccountId: string | undefine
  *
  * Verify the signature of the request before using it.
  *
- * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages
+ * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview
  */
 function parseWebhook(payload: unknown): WebhookEvent[] {
   if (!isRecord(payload) || payload['object'] !== 'whatsapp_business_account') {
     return []
   }
   return asRecords(payload['entry']).flatMap((entry) =>
-    asRecords(entry['changes']).flatMap((change) => parseChange(change, asString(entry['id'])))
+    asRecords(entry['changes']).flatMap((change) =>
+      parseChange(change, {
+        businessAccountId: asString(entry['id']),
+        timestamp: asDate(entry['time'])
+      })
+    )
   )
 }
 

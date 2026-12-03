@@ -2,11 +2,17 @@ import type { WhatsAppClientOptions } from './core/config'
 import type { ApiRequest, AsyncResult } from './core/http'
 
 import { HttpClient } from './core/http'
+import { BlockedUsersResource } from './resources/blocked-users'
+import { FlowsResource } from './resources/flows'
 import { MediaResource } from './resources/media'
 import { MessagesResource } from './resources/messages'
+import { PhoneNumbersResource } from './resources/phone-numbers'
+import { ProfileResource } from './resources/profile'
+import { QrCodesResource } from './resources/qr-codes'
 import { TemplatesResource } from './resources/templates'
 import { TokensResource } from './resources/tokens'
 import { UploadsResource } from './resources/uploads'
+import { WebhooksResource } from './resources/webhooks'
 
 /**
  * Client for the WhatsApp Cloud API. Its methods return a `Result` instead of throwing.
@@ -18,6 +24,12 @@ import { UploadsResource } from './resources/uploads'
 class WhatsAppClient {
   readonly messages: MessagesResource
   readonly media: MediaResource
+  readonly flows: FlowsResource
+  readonly phoneNumbers: PhoneNumbersResource
+  readonly profile: ProfileResource
+  readonly blockedUsers: BlockedUsersResource
+  readonly qrCodes: QrCodesResource
+  readonly webhooks: WebhooksResource
   readonly templates: TemplatesResource
   readonly tokens: TokensResource
   readonly uploads: UploadsResource
@@ -33,6 +45,12 @@ class WhatsAppClient {
     this.templates = new TemplatesResource(this.http)
     this.tokens = new TokensResource(this.http)
     this.uploads = new UploadsResource(this.http)
+    this.flows = new FlowsResource(this.http)
+    this.phoneNumbers = new PhoneNumbersResource(this.http)
+    this.profile = new ProfileResource(this.http)
+    this.blockedUsers = new BlockedUsersResource(this.http)
+    this.qrCodes = new QrCodesResource(this.http)
+    this.webhooks = new WebhooksResource(this.http)
   }
 
   /**
