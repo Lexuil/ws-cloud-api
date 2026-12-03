@@ -1,15 +1,41 @@
 {
   "name": "ws-cloud-api-project",
-  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@types/node": "22.20.7",
+      "typescript": "6.0.3",
+      "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+      "vite-plus": "1.9.0"
+    }
+  },
+  "type": "module",
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "check-types": "turbo run check-types",
-    "clean": "turbo run clean"
+    "check": "vp check",
+    "test": "vp run --filter ws-cloud-api test",
+    "build": "vp run --filter ws-cloud-api build",
+    "typecheck": "vp run -r typecheck",
+    "dev:docs": "vp run --filter docs dev",
+    "dev:playground": "vp run --filter playground dev",
+    "build:apps": "vp run --filter docs --filter playground build",
+    "ready": "vp run build && vp check && vp run typecheck && vp run test && vp run build:apps",
+    "prepare": "vp config"
   },
   "devDependencies": {
-    "turbo": "2.7.2"
+    "@types/node": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@10.26.2"
+  "overrides": {
+    "vite": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "bun@1.4.3"
 }

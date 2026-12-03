@@ -1,17 +1,14 @@
-import { type Message } from '@/stores/messagesStore'
-import {
-  sendText,
-  sendImage,
-  sendVideo,
-  sendFile,
-  sendButtonMessage,
-  sendInteractiveListMessage
-} from 'ws-cloud-api/messaging'
-import { useConfigStore } from '@/stores/configStore'
-import { toast } from 'vue-sonner'
-import { type Ref, computed, ref, type ComputedRef } from 'vue'
+import { computed, ref } from 'vue'
+import type { Ref, ComputedRef } from 'vue'
 
-export default function (): {
+import { toast } from 'vue-sonner'
+import { WsApi } from 'ws-cloud-api'
+
+import type { Message } from '@/stores/messagesStore'
+
+import { useConfigStore } from '@/stores/configStore'
+
+export default function useSendMessages(): {
   sendingMessages: Ref<boolean>
   availableToSend: ComputedRef<boolean>
   sendMessages: (messages: Message[]) => Promise<void>
@@ -20,95 +17,90 @@ export default function (): {
 
   const sendingMessages = ref(false)
 
-  const availableToSend = computed(() => {
-    return config.phoneNumberId === '' ||
+  const availableToSend = computed(
+    () =>
+      config.phoneNumberId === '' ||
       config.token === '' ||
       config.phoneNumberTo === '' ||
       sendingMessages.value
-  })
+  )
 
+  // oxlint-disable-next-line max-statements
   async function sendMessages(messages: Message[]): Promise<void> {
-    if (sendingMessages.value) return
+    if (sendingMessages.value) {
+      return
+    }
 
     sendingMessages.value = true
     const paymentToast = toast.loading('Sending messages...')
 
-    const wsConfig = {
-      phoneNumberId: config.phoneNumberId,
-      token: config.token
-    }
+    const ws = new WsApi({ phoneNumberId: config.phoneNumberId, token: config.token })
 
     for (const message of messages) {
+      let result
+
       switch (message.type) {
-        case 'text':
-          await sendText({
+        case 'text': {
+          result = await ws.sendText({
             message: message.text,
-            to: config.phoneNumberTo,
             previewUrl: true,
-            config: wsConfig
+            to: config.phoneNumberTo
           })
           break
-        case 'image':
-          await sendImage({
-            link: message.link,
-            to: config.phoneNumberTo,
-            config: wsConfig
-          })
-          await new Promise(resolve => setTimeout(resolve, 1000))
+        }
+        case 'image': {
+          result = await ws.sendImage({ data: { link: message.link }, to: config.phoneNumberTo })
+          await new Promise((resolve) => setTimeout(resolve, 1000))
           break
-        case 'video':
-          await sendVideo({
-            link: message.link,
-            to: config.phoneNumberTo,
-            config: wsConfig
-          })
-          await new Promise(resolve => setTimeout(resolve, 3000))
+        }
+        case 'video': {
+          result = await ws.sendVideo({ data: { link: message.link }, to: config.phoneNumberTo })
+          await new Promise((resolve) => setTimeout(resolve, 3000))
           break
-        case 'file':
-          await sendFile({
-            file: message.file,
-            to: config.phoneNumberTo,
-            config: wsConfig
-          })
-          await new Promise(resolve => setTimeout(resolve, 1000))
+        }
+        case 'file': {
+          result = await ws.sendFile({ data: { file: message.file }, to: config.phoneNumberTo })
+          await new Promise((resolve) => setTimeout(resolve, 1000))
           break
-        case 'button':
-          await sendButtonMessage({
-            message: {
-              text: message.text,
+        }
+        case 'button': {
+          result = await ws.sendButtonMessage({
+            data: {
               buttons: message.buttons
-                .filter(button => button !== '')
-                .map(button => ({
-                  id: button,
-                  title: button
-                }))
+                .filter((button) => button !== '')
+                .map((button) => ({ id: button, title: button })),
+              text: message.text
             },
-            to: config.phoneNumberTo,
-            config: wsConfig
+            to: config.phoneNumberTo
           })
           break
-        case 'list':
-          await sendInteractiveListMessage({
-            list: {
-              ...message,
-              list: message.list.filter(item => item.title !== '')
+        }
+        case 'list': {
+          result = await ws.sendInteractiveListMessage({
+            data: {
+              buttonText: message.buttonText,
+              list: [
+                { listItems: message.list.filter((item) => item.title !== ''), sectionTitle: '' }
+              ],
+              text: message.text
             },
-            to: config.phoneNumberTo,
-            config: wsConfig
+            to: config.phoneNumberTo
           })
           break
+        }
+      }
+
+      if (result && result.isErr()) {
+        toast.error(`Failed: ${result.error.code}`)
+        toast.success('Messages sent!', { id: paymentToast })
+        sendingMessages.value = false
+        return
       }
     }
 
-    toast.success('Messages sent!', {
-      id: paymentToast
-    })
+    toast.success('Messages sent!', { id: paymentToast })
     sendingMessages.value = false
   }
 
-  return {
-    sendingMessages,
-    availableToSend,
-    sendMessages
-  }
+  return { availableToSend, sendMessages, sendingMessages }
 }

@@ -1,24 +1,25 @@
-export type templateFields = 'id' |
-  'category' |
-  'components' |
-  'correct_category' |
-  'cta_url_link_tracking_opted_out' |
-  'language' |
-  'library_template_name' |
-  'message_send_ttl_seconds' |
-  'name' |
-  'previous_category' |
-  'quality_score' |
-  'rejected_reason' |
-  'status' |
-  'sub_category'
+type templateFields =
+  | 'id'
+  | 'category'
+  | 'components'
+  | 'correct_category'
+  | 'cta_url_link_tracking_opted_out'
+  | 'language'
+  | 'library_template_name'
+  | 'message_send_ttl_seconds'
+  | 'name'
+  | 'previous_category'
+  | 'quality_score'
+  | 'rejected_reason'
+  | 'status'
+  | 'sub_category'
 
-export interface Templates {
+interface Templates {
   data: Template[]
   paging: Paging
 }
 
-export interface Template {
+interface Template {
   id: string
   name: string
   status: TemplateStatus
@@ -32,25 +33,25 @@ export interface Template {
   // TODO: Add library templates types
 }
 
-export type CreateTemplate = Omit<
+type CreateTemplate = Omit<
   Template,
   'id' | 'status' | 'sub_category' | 'previous_category' | 'allow_category_change'
 >
 
-export type CreateTemplateResponse = Pick<Template, 'id' | 'status' | 'category'>
+type CreateTemplateResponse = Pick<Template, 'id' | 'status' | 'category'>
 
-export type Category = 'MARKETING' | 'UTILITY' | 'AUTHENTICATION'
+type Category = 'MARKETING' | 'UTILITY' | 'AUTHENTICATION'
 
-export type PreviousCategory = 'ISSUE_RESOLUTION' | 'APPOINTMENT_UPDATE' | 'MARKETING'
+type PreviousCategory = 'ISSUE_RESOLUTION' | 'APPOINTMENT_UPDATE' | 'MARKETING'
 
-export type TemplateStatus = 'APPROVED' | 'PENDING' | 'REJECTED'
+type TemplateStatus = 'APPROVED' | 'PENDING' | 'REJECTED'
 
-export interface Paging {
+interface Paging {
   cursors: Cursors
   next: string
 }
 
-export interface Cursors {
+interface Cursors {
   before: string
   after: string
 }
@@ -58,50 +59,37 @@ export interface Cursors {
 // -----------------------------------------------------------------------------
 // Components
 
-export type Component =
-  TextHeader |
-  MediaHeader |
-  LocationHeader |
-  Body |
-  Footer |
-  Buttons
+type Component = TextHeader | MediaHeader | LocationHeader | Body | Footer | Buttons
 
-export type ExamplePositionalParams = string[]
+type ExamplePositionalParams = string[]
 
-export type ExampleNamedParams = Array<{
-  param_name: string
-  example: string
-}>
+type ExampleNamedParams = { param_name: string; example: string }[]
 
 // -----------------------------------------------------------------------------
 // TextHeader
 
-export interface TextHeader {
+interface TextHeader {
   type: 'HEADER'
   format: 'TEXT'
   text: string
-  example?: {
-    header_text: ExamplePositionalParams
-  } | {
-    header_text_named_params: ExampleNamedParams
-  }
+  example?:
+    | { header_text: ExamplePositionalParams }
+    | { header_text_named_params: ExampleNamedParams }
 }
 
 // -----------------------------------------------------------------------------
 // MediaHeader
 
-export interface MediaHeader {
+interface MediaHeader {
   type: 'HEADER'
   format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'
-  example: {
-    header_handle: string
-  }
+  example: { header_handle: string }
 }
 
 // -----------------------------------------------------------------------------
 // Location Header
 
-export interface LocationHeader {
+interface LocationHeader {
   type: 'HEADER'
   format: 'LOCATION'
 }
@@ -109,18 +97,16 @@ export interface LocationHeader {
 // -----------------------------------------------------------------------------
 // Body
 
-export interface Body {
+interface Body {
   type: 'BODY'
   text: string
-  example?: {
-    body_text: ExamplePositionalParams | ExampleNamedParams
-  }
+  example?: { body_text: ExamplePositionalParams | ExampleNamedParams }
 }
 
 // -----------------------------------------------------------------------------
 // Footer
 
-export interface Footer {
+interface Footer {
   type: 'FOOTER'
   text: string
 }
@@ -128,12 +114,12 @@ export interface Footer {
 // -----------------------------------------------------------------------------
 // Buttons
 
-export interface CopyCodeButton {
+interface CopyCodeButton {
   type: 'COPY_CODE'
   example: string
 }
 
-export interface FlowButton {
+interface FlowButton {
   type: 'FLOW'
   text: string
   flow_id: string
@@ -143,32 +129,55 @@ export interface FlowButton {
   navigate_screen?: string
 }
 
-export interface PhoneNumberButton {
+interface PhoneNumberButton {
   type: 'PHONE_NUMBER'
   text: string
   phone_number: string
 }
 
-export interface QuickReplyButton {
+interface QuickReplyButton {
   type: 'QUICK_REPLY'
   text: string
 }
 
-export interface UrlButton {
+interface UrlButton {
   type: 'URL'
   text: string
   url: string
   example?: string[]
 }
 
-export type TemplateButton =
-  CopyCodeButton |
-  FlowButton |
-  PhoneNumberButton |
-  QuickReplyButton |
-  UrlButton
+type TemplateButton = CopyCodeButton | FlowButton | PhoneNumberButton | QuickReplyButton | UrlButton
 
-export interface Buttons {
+interface Buttons {
   type: 'BUTTONS'
   buttons: TemplateButton[]
+}
+
+export {
+  type Body,
+  type Buttons,
+  type Category,
+  type Component,
+  type CopyCodeButton,
+  type CreateTemplate,
+  type CreateTemplateResponse,
+  type Cursors,
+  type ExampleNamedParams,
+  type ExamplePositionalParams,
+  type FlowButton,
+  type Footer,
+  type LocationHeader,
+  type MediaHeader,
+  type Paging,
+  type PhoneNumberButton,
+  type PreviousCategory,
+  type QuickReplyButton,
+  type templateFields,
+  type Template,
+  type TemplateButton,
+  type Templates,
+  type TemplateStatus,
+  type TextHeader,
+  type UrlButton
 }

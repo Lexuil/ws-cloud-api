@@ -1,71 +1,60 @@
-import { createHttpClient, type HttpResponse, type RequestMethod } from './core/http'
-import { resolveConfig, type ResolvedConfig } from './core/config'
-import { createLogger } from './core/logger'
-import { InteractiveTypes, MessageTypes } from './types/enums'
-import type { WsConfig } from './types/config'
-import type { Logger } from './types/logger'
+import type { Result } from 'neverthrow'
+
+import { type } from 'arktype'
+import { err, ok } from 'neverthrow'
+
+import type { ErrorBuilder } from '@/core/error-handler'
+import type { TemplateFields, TemplateLanguageCode } from '@/types/entities/template'
 import type {
-  Button,
-  ButtonInteractive,
-  CTAButtonInteractive,
+  Request,
   Contact,
-  FlowInteractive,
-  Interactive,
-  InteractiveBody,
-  ListInteractive,
-  MediaBody,
-  MessageResponse,
-  WSBody
-} from './types/messages'
+  InteractiveMessageRequest,
+  TemplatesRequest,
+  CreateTemplateRequest,
+  SendTemplateRequest,
+  SendTemplateBody,
+  SendTemplateHeader,
+  SendTemplateButtonParameter
+} from '@/types/request'
 import type {
-  CreateTemplate,
   CreateTemplateResponse,
-  Templates,
-  templateFields
-} from './types/templates'
-import type {
-  TemplateBodyParameter,
-  TemplateFlowParameter,
-  TemplateHeaderParameter
-} from './types/messages'
+  GetTemplatesResponse,
+  MediaResponse,
+  MessageResponse
+} from '@/types/response'
+
+import { errorHandlerResult } from '@/core/error-handler'
+
+import type { ResolvedConfig } from './core/config'
+import type { HttpClient, HttpResponse, RequestMethod } from './core/http'
+import type { WsConfig } from './types/config'
 import type { MessageStatus } from './types/enums'
-import type { WsRequest, WebhookSubscribeQuery } from './types/webhook'
+import type { Button } from './types/messages'
+import type { WebhookSubscribeQuery, WsRequest } from './types/webhook'
 import type { Message } from './types/webhook/messages'
 
-type SendMessageResponse =
-  | { success: false, error: unknown } |
-  { success: true, response: MessageResponse }
+import { resolveConfig } from './core/config'
+import { createHttpClient } from './core/http'
+import Logger from './core/logger'
+import { mediaTypeSchema, mimeTypeSchema } from './types/media'
+
+const baseMessageRequest = { messaging_product: 'whatsapp', recipient_type: 'individual' } as const
+const baseIterativeMessageRequest = { ...baseMessageRequest, type: 'interactive' } as const
 
 type Source = 'user' | 'button' | 'list' | 'flow'
 
-const supportedFiles = {
-  image: ['image/jpeg', 'image/png'],
-  document: [
-    'text/plain',
-    'application/pdf',
-    'application/vnd.ms-powerpoint',
-    'application/msword',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  ],
-  audio: ['audio/aac', 'audio/mp4', 'audio/mpeg', 'audio/amr', 'audio/ogg', 'audio/opus'],
-  video: ['video/mp4', 'video/3gp']
-}
-
-export class WsApi {
+class WsApi {
   private readonly config: ResolvedConfig
   private readonly logger: Logger
-  private readonly http: ReturnType<typeof createHttpClient>
+  private readonly http: HttpClient
 
-  constructor(config?: WsConfig) {
+  constructor(config?: WsConfig, options?: { http?: HttpClient }) {
     this.config = resolveConfig(config)
-    this.logger = createLogger(config?.logger)
-    this.http = createHttpClient(this.config, this.logger)
+    this.logger = new Logger(config?.logger)
+    this.http = options?.http ?? createHttpClient(this.config)
   }
 
-  async sendRequest({
+  async sendRequest<T = unknown>({
     id,
     body,
     path,
@@ -73,702 +62,894 @@ export class WsApi {
     method,
     headers
   }: {
-    id: 'phoneNumberId' | 'businessId'
-    body?: unknown
-    path: 'messages' | 'message_templates' | (string & NonNullable<unknown>)
+    id: 'phoneNumberId' | 'businessId' | (string & NonNullable<unknown>)
+    body?: Request
+    path?: 'messages' | 'message_templates' | (string & NonNullable<unknown>)
     query?: string
     method: RequestMethod | (string & NonNullable<unknown>)
     headers?: Record<string, string>
-  }): Promise<HttpResponse> {
-    const preparedBody = body === undefined
-      ? undefined
-      : body instanceof FormData || typeof body === 'string'
-        ? body
-        : JSON.stringify(body)
+  }): Promise<
+    Result<
+      HttpResponse<T>,
+      ErrorBuilder<{ code: 'HTTP_REQUEST_ERROR' } | { code: 'UNEXPECTED_ERROR' }>
+    >
+  > {
+    let preparedBody = undefined
+    if (body !== undefined) {
+      preparedBody =
+        body instanceof FormData || typeof body === 'string' ? body : JSON.stringify(body)
+    }
 
-    return await this.http.request({
+    const result = await this.http.request<T>({
+      body: preparedBody,
+      headers,
       id,
-      body: preparedBody ?? null,
-      path,
-      query,
       method,
-      headers
+      path,
+      query
     })
+
+    if (result.isErr()) {
+      return errorHandlerResult(result.error, this.logger, {
+        HTTP_REQUEST_ERROR: {
+          code: 'HTTP_REQUEST_ERROR',
+          extraParams: { body, error: result.error }
+        }
+      })
+    }
+
+    return ok(result.value)
   }
 
   // Messaging ----------------------------------------------------------------
   async sendMessageRequest({
-    to,
     body
   }: {
-    to: string
-    body: WSBody
-  }): Promise<SendMessageResponse> {
-    const postBody = {
-      messaging_product: 'whatsapp',
-      to,
-      ...body
-    }
-
-    const requestResponse = await this.sendRequest({
+    body: Request
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_REQUEST_ERROR' }>>> {
+    const requestResponse = await this.sendRequest<MessageResponse>({
+      body,
       id: 'phoneNumberId',
-      body: postBody,
-      path: 'messages',
-      method: 'POST'
+      method: 'POST',
+      path: 'messages'
     })
 
-    if (!requestResponse.success) {
-      const msgType = typeof body.type === 'string' ? body.type : 'unknown'
-      this.logger.error?.(`Failed to send ${msgType} message`, requestResponse.error)
-    }
-
-    return requestResponse as SendMessageResponse
-  }
-
-  async sendText({ to, message, previewUrl }: { to: string, message: string, previewUrl?: boolean }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Text,
-        [MessageTypes.Text]: {
-          preview_url: previewUrl,
-          body: message
+    if (requestResponse.isErr()) {
+      return errorHandlerResult(requestResponse.error, this.logger, {
+        HTTP_REQUEST_ERROR: {
+          code: 'SEND_REQUEST_ERROR',
+          extraParams: { body, error: requestResponse.error }
         }
-      }
-    })
-  }
-
-  async sendContact({ to, contacts }: { to: string, contacts: Contact[] }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Contacts,
-        [MessageTypes.Contacts]: contacts
-      }
-    })
-  }
-
-  private async sendSimpleMedia({
-    to,
-    type,
-    link,
-    filename,
-    caption
-  }: {
-    to: string
-    type: MediaBody['type']
-    link: string
-    filename?: string
-    caption?: string
-  }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type,
-        [type]: {
-          link,
-          filename,
-          caption
-        }
-      } as unknown as MediaBody
-    })
-  }
-
-  async sendImage({ to, link }: { to: string, link: string }): Promise<SendMessageResponse> {
-    return await this.sendSimpleMedia({ to, type: MessageTypes.Image, link })
-  }
-
-  async sendVideo({ to, link }: { to: string, link: string }): Promise<SendMessageResponse> {
-    return await this.sendSimpleMedia({ to, type: MessageTypes.Video, link })
-  }
-
-  async sendDocument({ to, link, filename, caption }: { to: string, link: string, filename: string, caption?: string }): Promise<SendMessageResponse> {
-    return await this.sendSimpleMedia({ to, type: MessageTypes.Document, link, filename, caption })
-  }
-
-  async sendAudio({ to, link }: { to: string, link: string }): Promise<SendMessageResponse> {
-    return await this.sendSimpleMedia({ to, type: MessageTypes.Audio, link })
-  }
-
-  async sendFile({ to, file }: { to: string, file: Blob }): Promise<SendMessageResponse> {
-    try {
-      const mediaId = await this.uploadMedia({ media: file })
-      const mimeType = file.type.split('/')[0]
-      const type = (mimeType === 'text' || mimeType === 'application')
-        ? MessageTypes.Document
-        : mimeType as MediaBody['type']
-
-      return await this.sendMessageRequest({
-        to,
-        body: {
-          type,
-          [type]: {
-            id: mediaId
-          }
-        } as unknown as MediaBody
       })
     }
-    catch (error) {
-      this.logger.error?.('Failed to send file', error)
-      return { success: false, error }
-    }
+
+    return ok(requestResponse.value.response)
   }
 
-  private generateInteractiveBody(input: Interactive): InteractiveBody {
-    return {
-      type: MessageTypes.Interactive,
-      interactive: input
+  async sendText({
+    to,
+    message,
+    previewUrl
+  }: {
+    to: string
+    message: string
+    previewUrl?: boolean
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_TEXT_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: {
+        ...baseMessageRequest,
+        text: { body: message, preview_url: previewUrl },
+        to,
+        type: 'text'
+      }
+    })
+
+    return this.mapSendError(response, 'SEND_TEXT_MESSAGE_ERROR', { body: { message, previewUrl } })
+  }
+
+  async sendContact({
+    to,
+    contacts
+  }: {
+    to: string
+    contacts: Contact[]
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_CONTACT_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, contacts, to, type: 'contacts' }
+    })
+
+    return this.mapSendError(response, 'SEND_CONTACT_MESSAGE_ERROR', { body: { contacts } })
+  }
+
+  async sendImage({
+    to,
+    data
+  }: {
+    to: string
+    data: Extract<Request, { type: 'image' }>['image']
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_IMAGE_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, image: data, to, type: 'image' }
+    })
+
+    return this.mapSendError(response, 'SEND_IMAGE_MESSAGE_ERROR', { data })
+  }
+
+  async sendVideo({
+    to,
+    data
+  }: {
+    to: string
+    data: Extract<Request, { type: 'video' }>['video']
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_VIDEO_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, to, type: 'video', video: data }
+    })
+
+    return this.mapSendError(response, 'SEND_VIDEO_MESSAGE_ERROR', { data })
+  }
+
+  async sendDocument({
+    to,
+    data
+  }: {
+    to: string
+    data: Extract<Request, { type: 'document' }>['document']
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_DOCUMENT_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, document: data, to, type: 'document' }
+    })
+
+    return this.mapSendError(response, 'SEND_DOCUMENT_MESSAGE_ERROR', { data })
+  }
+
+  async sendAudio({
+    to,
+    data
+  }: {
+    to: string
+    data: Extract<Request, { type: 'audio' }>['audio']
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_AUDIO_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, audio: data, to, type: 'audio' }
+    })
+
+    return this.mapSendError(response, 'SEND_AUDIO_MESSAGE_ERROR', { data })
+  }
+
+  // oxlint-disable-next-line max-statements
+  async sendFile({
+    to,
+    data
+  }: {
+    to: string
+    data: { file: Blob; caption?: string; filename?: string }
+  }): Promise<
+    Result<
+      MessageResponse,
+      ErrorBuilder<{
+        code: 'UNSUPPORTED_MEDIA_TYPE' | 'UPLOAD_MEDIA_ERROR' | 'SEND_FILE_MESSAGE_ERROR'
+      }>
+    >
+  > {
+    const mediaId = await this.uploadMedia({ media: data.file })
+
+    if (mediaId.isErr()) {
+      return errorHandlerResult(mediaId.error, this.logger, {
+        UNSUPPORTED_MEDIA_TYPE: { code: 'UNSUPPORTED_MEDIA_TYPE', extraParams: { data } },
+        UPLOAD_MEDIA_ERROR: {
+          code: 'UPLOAD_MEDIA_ERROR',
+          extraParams: { data: { error: mediaId.error } }
+        }
+      })
     }
+
+    const [mimeType] = data.file.type.split('/')
+    const mediaType = mediaTypeSchema(
+      mimeType === 'text' || mimeType === 'application' ? 'document' : mimeType
+    )
+
+    if (mediaType instanceof type.errors) {
+      return err({ code: 'UNSUPPORTED_MEDIA_TYPE', data })
+    }
+
+    const mediaIdValue = mediaId.value.mediaId
+    let inner: Result<MessageResponse, ErrorBuilder<{ code: string }>> | undefined = undefined
+    switch (mediaType) {
+      case 'image': {
+        inner = await this.sendImage({ data: { caption: data.caption, id: mediaIdValue }, to })
+        break
+      }
+      case 'video': {
+        inner = await this.sendVideo({ data: { caption: data.caption, id: mediaIdValue }, to })
+        break
+      }
+      case 'audio': {
+        inner = await this.sendAudio({ data: { id: mediaIdValue }, to })
+        break
+      }
+      case 'document': {
+        inner = await this.sendDocument({ data: { filename: data.filename, id: mediaIdValue }, to })
+        break
+      }
+      default: {
+        return err({ code: 'SEND_FILE_MESSAGE_ERROR', data })
+      }
+    }
+    if (inner === undefined) {
+      return err({ code: 'SEND_FILE_MESSAGE_ERROR', data })
+    }
+    if (inner.isOk()) {
+      return ok(inner.value)
+    }
+    return errorHandlerResult(inner.error, this.logger, {
+      SEND_AUDIO_MESSAGE_ERROR: { code: 'SEND_FILE_MESSAGE_ERROR' },
+      SEND_DOCUMENT_MESSAGE_ERROR: { code: 'SEND_FILE_MESSAGE_ERROR' },
+      SEND_IMAGE_MESSAGE_ERROR: { code: 'SEND_FILE_MESSAGE_ERROR' },
+      SEND_VIDEO_MESSAGE_ERROR: { code: 'SEND_FILE_MESSAGE_ERROR' }
+    })
   }
 
   async sendButtonMessage({
     to,
-    message
+    data
   }: {
     to: string
-    message: { text: string, buttons: Button[] }
-  }): Promise<SendMessageResponse> {
-    const body: ButtonInteractive = {
-      type: InteractiveTypes.Button,
-      body: { text: message.text },
-      action: { buttons: [] }
-    }
+    data:
+      | Extract<InteractiveMessageRequest['interactive'], { type: 'button' }>
+      | { text: string; buttons: Button[]; footer?: string }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_REPLY_BUTTON_MESSAGE_ERROR' }>>> {
+    let body: Extract<Request, { type: 'interactive' }> | undefined = undefined
+    body =
+      'text' in data
+        ? {
+            ...baseIterativeMessageRequest,
+            interactive: {
+              action: { buttons: data.buttons.map((button) => ({ reply: button, type: 'reply' })) },
+              body: { text: data.text },
+              footer: data.footer ? { text: data.footer } : undefined,
+              type: 'button'
+            },
+            to
+          }
+        : { ...baseIterativeMessageRequest, interactive: data, to }
 
-    for (let i = 0; i < message.buttons.length; i++) {
-      body.action.buttons.push({ type: 'reply', reply: message.buttons[i] })
-    }
+    const response = await this.sendMessageRequest({ body })
 
-    return await this.sendMessageRequest({
-      to,
-      body: this.generateInteractiveBody(body)
-    })
+    return this.mapSendError(response, 'SEND_REPLY_BUTTON_MESSAGE_ERROR', { data })
   }
 
   async sendCTAButtonMessage({
     to,
-    message
+    data
   }: {
     to: string
-    message: { text: string, buttonText: string, url: string }
-  }): Promise<SendMessageResponse> {
-    const body: CTAButtonInteractive = {
-      type: InteractiveTypes.CTAButton,
-      body: { text: message.text },
-      action: {
-        name: InteractiveTypes.CTAButton,
-        parameters: {
-          display_text: message.buttonText,
-          url: message.url
-        }
-      }
-    }
-    return await this.sendMessageRequest({
-      to,
-      body: this.generateInteractiveBody(body)
-    })
+    data:
+      | Extract<InteractiveMessageRequest['interactive'], { type: 'cta_url' }>
+      | { text: string; buttonText: string; url: string; footer?: string }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_CTA_URL_MESSAGE_ERROR' }>>> {
+    let body: Extract<Request, { type: 'interactive' }> | undefined = undefined
+    body =
+      'text' in data
+        ? {
+            ...baseIterativeMessageRequest,
+            interactive: {
+              action: {
+                name: 'cta_url',
+                parameters: { display_text: data.buttonText, url: data.url }
+              },
+              body: { text: data.text },
+              footer: data.footer ? { text: data.footer } : undefined,
+              type: 'cta_url'
+            },
+            to
+          }
+        : { ...baseIterativeMessageRequest, interactive: data, to }
+
+    const response = await this.sendMessageRequest({ body })
+
+    return this.mapSendError(response, 'SEND_CTA_URL_MESSAGE_ERROR', { data })
   }
 
   async sendInteractiveListMessage({
     to,
-    list
+    data
   }: {
     to: string
-    list: { text: string, buttonText: string, list: Array<{ title: string, description: string }> }
-  }): Promise<SendMessageResponse> {
-    const body: ListInteractive = {
-      type: InteractiveTypes.List,
-      body: { text: list.text },
-      action: {
-        button: list.buttonText,
-        sections: [{ title: list.buttonText, rows: [] }]
-      }
-    }
+    data:
+      | Extract<InteractiveMessageRequest['interactive'], { type: 'list' }>
+      | {
+          text: string
+          buttonText: string
+          list: { sectionTitle: string; listItems: { title: string; description: string }[] }[]
+        }
+  }): Promise<
+    Result<MessageResponse, ErrorBuilder<{ code: 'SEND_INTERACTIVE_LIST_MESSAGE_ERROR' }>>
+  > {
+    let body: Extract<Request, { type: 'interactive' }> | undefined = undefined
+    body =
+      'text' in data
+        ? {
+            ...baseIterativeMessageRequest,
+            interactive: {
+              action: {
+                button: data.buttonText,
+                sections: data.list.map((section) => ({
+                  rows: section.listItems.map((item) => ({ id: item.title, ...item })),
+                  title: section.sectionTitle
+                }))
+              },
+              body: { text: data.text },
+              type: 'list'
+            },
+            to
+          }
+        : { ...baseIterativeMessageRequest, interactive: data, to }
 
-    for (let i = 0; i < list.list.length; i++) {
-      body.action.sections[0].rows.push({
-        id: list.list[i].description,
-        ...list.list[i]
-      })
-    }
+    const response = await this.sendMessageRequest({ body })
 
-    return await this.sendMessageRequest({
-      to,
-      body: this.generateInteractiveBody(body)
-    })
-  }
-
-  async sendInteractiveSectionListMessage({
-    to,
-    list
-  }: {
-    to: string
-    list: {
-      text: string
-      buttonText: string
-      sections: Array<{ sectionTitle: string, list: Array<{ title: string, description: string }> }>
-    }
-  }): Promise<SendMessageResponse> {
-    const body: ListInteractive = {
-      type: InteractiveTypes.List,
-      body: { text: list.text },
-      action: { button: list.buttonText, sections: [] }
-    }
-
-    for (let i = 0; i < list.sections.length; i++) {
-      body.action.sections.push({ title: list.sections[i].sectionTitle, rows: [] })
-
-      for (let j = 0; j < list.sections[i].list.length; j++) {
-        body.action.sections[i].rows.push({
-          id: list.sections[i].list[j].description,
-          ...list.sections[i].list[j]
-        })
-      }
-    }
-
-    return await this.sendMessageRequest({
-      to,
-      body: this.generateInteractiveBody(body)
-    })
+    return this.mapSendError(response, 'SEND_INTERACTIVE_LIST_MESSAGE_ERROR', { data })
   }
 
   async sendFlowMessage({
     to,
-    flow,
-    draft
+    data
   }: {
     to: string
-    flow: {
-      id: string
+    data: {
       text: string
-      token: string
-      ctaText: string
-      defaultScreen: string
-      initDataExchange?: boolean
+      parameters: Extract<
+        InteractiveMessageRequest['interactive'],
+        { type: 'flow_message' }
+      >['action']['parameters']
     }
-    draft?: boolean
-  }): Promise<SendMessageResponse> {
-    const body: FlowInteractive = {
-      type: InteractiveTypes.Flow,
-      body: { text: flow.text },
-      action: {
-        name: 'flow',
-        parameters: {
-          mode: draft === true ? 'draft' : 'published',
-          flow_message_version: '3',
-          flow_action: flow.initDataExchange === true ? 'data_exchange' : 'navigate',
-          flow_token: flow.token,
-          flow_id: flow.id,
-          flow_cta: flow.ctaText,
-          flow_action_payload: flow.initDataExchange === true
-            ? undefined
-            : { screen: flow.defaultScreen }
-        }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_FLOW_MESSAGE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: {
+        ...baseIterativeMessageRequest,
+        body: { text: data.text },
+        interactive: {
+          action: { name: 'flow', parameters: data.parameters },
+          type: 'flow_message'
+        },
+        to
       }
-    }
-
-    return await this.sendMessageRequest({
-      to,
-      body: this.generateInteractiveBody(body)
     })
+
+    return this.mapSendError(response, 'SEND_FLOW_MESSAGE_ERROR', { data })
   }
 
-  async sendTypingIndicator({ input }: { input: { messageId: string } }): Promise<SendMessageResponse> {
-    const postBody = {
-      messaging_product: 'whatsapp',
-      status: 'read',
-      message_id: input.messageId,
-      typing_indicator: { type: 'text' }
-    }
-
-    const requestResponse = await this.sendRequest({
-      id: 'phoneNumberId',
-      body: postBody,
-      path: 'messages',
-      method: 'POST'
+  async sendTypingIndicator({
+    data
+  }: {
+    data: { messageId: string }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_TYPING_INDICATOR_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: {
+        ...baseMessageRequest,
+        message_id: data.messageId,
+        status: 'read',
+        typing_indicator: { type: 'text' }
+      }
     })
 
-    if (!requestResponse.success) {
-      this.logger.error?.('Failed to send typing indicator', requestResponse.error)
-    }
-
-    return requestResponse as SendMessageResponse
+    return this.mapSendError(response, 'SEND_TYPING_INDICATOR_ERROR', { data })
   }
 
   // Media --------------------------------------------------------------------
-  async mediaRequest(body: BodyInit): Promise<unknown> {
-    const response = await this.http.request({
+  async mediaRequest(
+    body: BodyInit
+  ): Promise<Result<MediaResponse, ErrorBuilder<{ code: 'MEDIA_REQUEST_ERROR' }>>> {
+    const response = await this.http.request<MediaResponse>({
+      body,
       id: 'phoneNumberId',
-      path: 'media',
       method: 'POST',
-      body
+      path: 'media'
     })
 
-    if (!response.success) {
-      this.logger.error?.('Failed to make media request', response.error)
-      return false
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        HTTP_REQUEST_ERROR: { code: 'MEDIA_REQUEST_ERROR', extraParams: { error: response.error } }
+      })
     }
 
-    return response.response
+    return ok(response.value.response)
   }
 
-  async uploadMedia({ media }: { media: Blob }): Promise<string> {
-    if (!supportedFiles.image.includes(media.type) &&
-      !supportedFiles.document.includes(media.type) &&
-      !supportedFiles.audio.includes(media.type) &&
-      !supportedFiles.video.includes(media.type)) {
-      throw new Error('Unsupported media type')
+  // oxlint-disable-next-line max-statements
+  async uploadMedia({
+    media
+  }: {
+    media: Blob
+  }): Promise<
+    Result<
+      { mediaId: string },
+      ErrorBuilder<{ code: 'UNSUPPORTED_MEDIA_TYPE' | 'UPLOAD_MEDIA_ERROR' }>
+    >
+  > {
+    const mimeType = mimeTypeSchema(media.type)
+
+    if (mimeType instanceof type.errors) {
+      return err({ code: 'UNSUPPORTED_MEDIA_TYPE', data: { mimeType } })
     }
 
     const formData = new FormData()
-    formData.append('file', media)
-    formData.append('type', media.type)
+    formData.append('file', media, 'file')
+    formData.append('type', mimeType)
     formData.append('messaging_product', 'whatsapp')
 
-    const mediaRequestResponse = await this.mediaRequest(formData) as { id: string }
-    return mediaRequestResponse.id
-  }
+    const mediaRequestResponse = await this.mediaRequest(formData)
 
-  async getMediaUrl({ mediaId }: { mediaId: string }): Promise<string> {
-    if (typeof this.config.token !== 'string') {
-      this.logger.error?.('Missing token for media request')
-      return ''
-    }
-
-    const apiVersion = this.config.apiVersion
-    const token = this.config.token
-
-    const response = await this.http.fetchImpl(
-      `https://graph.facebook.com/v${apiVersion}/${mediaId}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
+    if (mediaRequestResponse.isErr()) {
+      return errorHandlerResult(mediaRequestResponse.error, this.logger, {
+        MEDIA_REQUEST_ERROR: {
+          code: 'UPLOAD_MEDIA_ERROR',
+          extraParams: { error: mediaRequestResponse.error }
         }
-      }
-    )
-
-    if (!response.ok) {
-      this.logger.error?.('Failed to get media url', { status: response.status })
-      return ''
+      })
     }
 
-    const parsed = await response.json() as { id: string, url: string }
-    return parsed.url
+    return ok({ mediaId: mediaRequestResponse.value.id })
   }
 
-  async getMedia({ mediaUrl }: { mediaUrl: string }): Promise<Blob> {
-    if (typeof this.config.token !== 'string') {
-      throw new Error('Missing token for media download')
+  async getMediaUrl({
+    mediaId
+  }: {
+    mediaId: string
+  }): Promise<Result<{ mediaUrl: string }, ErrorBuilder<{ code: 'GET_MEDIA_URL_ERROR' }>>> {
+    const response = await this.sendRequest<{ id: string; url: string }>({
+      id: mediaId,
+      method: 'GET'
+    })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        HTTP_REQUEST_ERROR: { code: 'GET_MEDIA_URL_ERROR', extraParams: { error: response.error } }
+      })
     }
 
-    const token = this.config.token
+    return ok({ mediaUrl: response.value.response.url })
+  }
 
-    const response = await this.http.fetchImpl(mediaUrl, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    })
-    return await response.blob()
+  async getMedia({
+    mediaUrl
+  }: {
+    mediaUrl: string
+  }): Promise<Result<Blob, ErrorBuilder<{ code: 'GET_MEDIA_ERROR' }>>> {
+    try {
+      const response = await this.http.fetch(mediaUrl, {
+        headers: { Authorization: `Bearer ${this.config.token}` },
+        responseType: 'blob'
+      })
+      return ok(response)
+    } catch (error: unknown) {
+      return errorHandlerResult({ code: 'GET_MEDIA_ERROR', extraParams: { error } }, this.logger, {
+        GET_MEDIA_ERROR: { code: 'GET_MEDIA_ERROR' }
+      })
+    }
   }
 
   // Templates ----------------------------------------------------------------
-  async sendTextTemplate({
+  async sendTemplate({
     to,
-    templateName,
-    language,
-    parameters
+    data
   }: {
     to: string
-    templateName: string
-    language: string
-    parameters?: TemplateBodyParameter[]
-  }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Template,
-        [MessageTypes.Template]: {
-          name: templateName,
-          language: { code: language, policy: 'deterministic' },
-          components: [{ type: 'body', parameters }]
-        }
-      }
+    data: SendTemplateRequest['template']
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_TEMPLATE_ERROR' }>>> {
+    const response = await this.sendMessageRequest({
+      body: { ...baseMessageRequest, template: data, to, type: 'template' }
     })
+
+    return this.mapSendError(response, 'SEND_TEMPLATE_ERROR', { data })
+  }
+
+  async sendTextTemplate({
+    to,
+    data
+  }: {
+    to: string
+    data: SendTemplateRequest['template'] & { components?: [SendTemplateBody] }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_TEXT_TEMPLATE_ERROR' }>>> {
+    const response = await this.sendTemplate({ data, to })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        SEND_TEMPLATE_ERROR: {
+          code: 'SEND_TEXT_TEMPLATE_ERROR',
+          extraParams: { data, error: response.error }
+        }
+      })
+    }
+
+    return ok(response.value)
   }
 
   async sendMediaTemplate({
     to,
-    templateName,
-    language,
-    headerParameters,
-    bodyParameters
+    data
   }: {
     to: string
-    templateName: string
-    language: string
-    headerParameters: TemplateHeaderParameter
-    bodyParameters?: TemplateBodyParameter[]
-  }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Template,
-        [MessageTypes.Template]: {
-          name: templateName,
-          language: { code: language, policy: 'deterministic' },
-          components: [
-            { type: 'header', parameters: [headerParameters] },
-            { type: 'body', parameters: bodyParameters }
-          ]
+    data: SendTemplateRequest['template'] & { components: [SendTemplateHeader, SendTemplateBody] }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_MEDIA_TEMPLATE_ERROR' }>>> {
+    const response = await this.sendTemplate({ data, to })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        SEND_TEMPLATE_ERROR: {
+          code: 'SEND_MEDIA_TEMPLATE_ERROR',
+          extraParams: { data, error: response.error }
         }
-      }
-    })
+      })
+    }
+
+    return ok(response.value)
   }
 
   async sendFlowTemplate({
     to,
-    templateName,
-    language,
-    flow,
-    bodyParameters
+    data
   }: {
     to: string
-    templateName: string
-    language: string
-    flow: TemplateFlowParameter['action']
-    bodyParameters?: TemplateBodyParameter[]
-  }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Template,
-        [MessageTypes.Template]: {
-          name: templateName,
-          language: { code: language, policy: 'deterministic' },
-          components: [
-            { type: 'body', parameters: bodyParameters },
-            {
-              type: 'button',
-              sub_type: 'flow',
-              index: '0',
-              parameters: [{ type: 'action', action: flow }]
-            }
-          ]
+    data: SendTemplateRequest['template'] & {
+      components: (SendTemplateBody | Extract<SendTemplateButtonParameter, { sub_type: 'flow' }>)[]
+    }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_FLOW_TEMPLATE_ERROR' }>>> {
+    const response = await this.sendTemplate({ data, to })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        SEND_TEMPLATE_ERROR: {
+          code: 'SEND_FLOW_TEMPLATE_ERROR',
+          extraParams: { data, error: response.error }
         }
-      }
-    })
+      })
+    }
+
+    return ok(response.value)
   }
 
   async sendAuthTemplate({
     to,
-    templateName,
-    language,
-    code
+    data
   }: {
     to: string
-    templateName: string
-    language: string
-    code: string
-  }): Promise<SendMessageResponse> {
-    return await this.sendMessageRequest({
-      to,
-      body: {
-        type: MessageTypes.Template,
-        [MessageTypes.Template]: {
-          name: templateName,
-          language: { code: language, policy: 'deterministic' },
-          components: [
-            { type: 'body', parameters: [{ type: 'text', text: code }] },
-            {
-              type: 'button',
-              sub_type: 'url',
-              index: '0',
-              parameters: [{ type: 'text', text: code }]
-            }
-          ]
-        }
-      }
+    data: { name: string; language: TemplateLanguageCode; code: string }
+  }): Promise<Result<MessageResponse, ErrorBuilder<{ code: 'SEND_AUTH_TEMPLATE_ERROR' }>>> {
+    const response = await this.sendTemplate({
+      data: {
+        components: [
+          { parameters: [{ text: data.code, type: 'text' }], type: 'body' },
+          {
+            index: '0',
+            parameters: [{ text: data.code, type: 'text' }],
+            sub_type: 'url',
+            type: 'button'
+          }
+        ],
+        language: { code: data.language },
+        name: data.name
+      },
+      to
     })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        SEND_TEMPLATE_ERROR: {
+          code: 'SEND_AUTH_TEMPLATE_ERROR',
+          extraParams: { data, error: response.error }
+        }
+      })
+    }
+
+    return ok(response.value)
   }
 
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
   async sendTemplateRequest<T>({
     query,
     body,
     method = 'GET'
   }: {
     query?: string
-    body?: string
-    method?: string
-  }): Promise<{ success: true, data: T } | { success: false, error: unknown }> {
-    const requestResponse = await this.sendRequest({
-      id: 'businessId',
-      path: 'message_templates',
-      method: method as RequestMethod,
+    body?: TemplatesRequest
+    method?: RequestMethod
+  }): Promise<Result<{ response: T }, ErrorBuilder<{ code: 'TEMPLATE_REQUEST_ERROR' }>>> {
+    const requestResponse = await this.sendRequest<T>({
       body,
+      id: 'businessId',
+      method,
+      path: 'message_templates',
       query
     })
 
-    if (!requestResponse.success) {
-      this.logger.error?.('Failed to handle template request', requestResponse.error)
-      return requestResponse
+    if (requestResponse.isErr()) {
+      return errorHandlerResult(requestResponse.error, this.logger, {
+        HTTP_REQUEST_ERROR: {
+          code: 'TEMPLATE_REQUEST_ERROR',
+          extraParams: { body, error: requestResponse.error, method, query }
+        }
+      })
     }
 
-    return { success: true, data: requestResponse.response as T }
+    return ok(requestResponse.value)
   }
 
+  // oxlint-disable-next-line max-statements
   async getTemplates({
     fields,
     limit,
     after,
     before
-  }: {
-    fields?: templateFields[]
-    limit?: number
-    after?: string
-    before?: string
-  } = {}): Promise<{ success: true, data: Templates } | { success: false, error: unknown }> {
-    const queryParams: { fields?: string, limit?: string, after?: string, before?: string } = {}
-    if (fields !== undefined) queryParams.fields = fields.join(',')
-    if (limit !== undefined) queryParams.limit = limit.toString()
-    if (after !== undefined) queryParams.after = after
-    if (before !== undefined) queryParams.before = before
+  }: { fields?: TemplateFields[]; limit?: number; after?: string; before?: string } = {}): Promise<
+    Result<{ response: GetTemplatesResponse }, ErrorBuilder<{ code: 'GET_TEMPLATE_ERROR' }>>
+  > {
+    const queryParams: { fields?: string; limit?: string; after?: string; before?: string } = {}
+    if (fields !== undefined) {
+      queryParams.fields = fields.join(',')
+    }
+    if (limit !== undefined) {
+      queryParams.limit = limit.toString()
+    }
+    if (after !== undefined) {
+      queryParams.after = after
+    }
+    if (before !== undefined) {
+      queryParams.before = before
+    }
 
-    return await this.sendTemplateRequest<Templates>({
+    const response = await this.sendTemplateRequest<GetTemplatesResponse>({
       query: new URLSearchParams(queryParams).toString()
     })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        TEMPLATE_REQUEST_ERROR: {
+          code: 'GET_TEMPLATE_ERROR',
+          extraParams: { error: response.error, queryParams }
+        }
+      })
+    }
+
+    return ok({ response: response.value.response })
   }
 
-  async createTemplate({ template }: { template: CreateTemplate }): Promise<{ success: true, data: CreateTemplateResponse } | { success: false, error: unknown }> {
-    return await this.sendTemplateRequest<CreateTemplateResponse>({
-      method: 'POST',
-      body: JSON.stringify(template)
+  async createTemplate({
+    template
+  }: {
+    template: CreateTemplateRequest
+  }): Promise<
+    Result<{ response: CreateTemplateResponse }, ErrorBuilder<{ code: 'CREATE_TEMPLATE_ERROR' }>>
+  > {
+    const response = await this.sendTemplateRequest<CreateTemplateResponse>({
+      body: template,
+      method: 'POST'
     })
+
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        TEMPLATE_REQUEST_ERROR: {
+          code: 'CREATE_TEMPLATE_ERROR',
+          extraParams: { error: response.error, template }
+        }
+      })
+    }
+
+    return ok({ response: response.value.response })
   }
 
   // Webhook ------------------------------------------------------------------
-  verifyWebhook(input: WebhookSubscribeQuery): { statusCode: 200 | 401, body?: string } {
-    if (input['hub.mode'] !== 'subscribe' || input['hub.verify_token'] !== process.env.WS_VERIFY_TOKEN) {
+  verifyWebhook(input: WebhookSubscribeQuery): { statusCode: 200 | 401; body?: string } {
+    if (
+      input['hub.mode'] !== 'subscribe' ||
+      input['hub.verify_token'] !== process.env.WS_VERIFY_TOKEN
+    ) {
       return { statusCode: 401 }
     }
 
-    return {
-      statusCode: 200,
-      body: input['hub.challenge']
-    }
+    return { body: input['hub.challenge'], statusCode: 200 }
   }
 
-  async handleWebhook(input: WsRequest): Promise<
-    | { type: 'statusUpdate', messageId: string, userId: string, status: MessageStatus.Read | MessageStatus.Delivered | MessageStatus.Sent | MessageStatus.Failed } |
-    { type: 'message', from: string, id: string, message: string, source: Source } |
-    { type: 'media', from: string, id: string, blob: Blob, mimeType: string, message: string, source: Source } |
-    { type: 'flowReply', from: string, id: string, data: Record<string, unknown> } |
-    { type: 'reaction', from: string, id: string, emoji: string } |
-    undefined
+  // oxlint-disable-next-line max-statements
+  async handleWebhook(
+    input: WsRequest
+  ): Promise<
+    Result<
+      | {
+          type: 'statusUpdate'
+          messageId: string
+          userId: string
+          status:
+            | MessageStatus.Read
+            | MessageStatus.Delivered
+            | MessageStatus.Sent
+            | MessageStatus.Failed
+        }
+      | { type: 'message'; from: string; id: string; message: string; source: Source }
+      | {
+          type: 'media'
+          from: string
+          id: string
+          blob: Blob
+          mimeType: string
+          message: string
+          source: Source
+        }
+      | { type: 'flowReply'; from: string; id: string; data: Record<string, unknown> }
+      | { type: 'reaction'; from: string; id: string; emoji: string }
+      | undefined,
+      ErrorBuilder<{ code: 'GET_MEDIA_URL_ERROR' | 'GET_MEDIA_ERROR' | 'INVALID_FLOW_REPLY' }>
+    >
   > {
-    if (input.object === undefined) return undefined
-
-    if (input.entry[0].changes[0].value.metadata.phone_number_id !== this.config.phoneNumberId) {
-      return undefined
+    if (
+      input.object === undefined ||
+      input.entry[0].changes[0].value.metadata.phone_number_id !== this.config.phoneNumberId
+    ) {
+      return ok(undefined)
     }
 
     const webhookValue = input.entry[0].changes[0].value
 
     if ('statuses' in webhookValue) {
-      return {
-        type: 'statusUpdate',
+      return ok({
         messageId: webhookValue.statuses[0].id,
-        userId: webhookValue.statuses[0].recipient_id,
-        status: webhookValue.statuses[0].status
-      }
+        status: webhookValue.statuses[0].status,
+        type: 'statusUpdate',
+        userId: webhookValue.statuses[0].recipient_id
+      })
     }
 
-    const messageObject = webhookValue.messages[0]
+    const [messageObject] = webhookValue.messages
 
     if (messageObject.type === 'reaction') {
-      return {
-        type: 'reaction',
+      return ok({
+        emoji: messageObject.reaction.emoji,
         from: messageObject.from,
         id: messageObject.reaction.message_id,
-        emoji: messageObject.reaction.emoji
-      }
+        type: 'reaction'
+      })
     }
 
     if (messageObject.type === 'interactive' && messageObject.interactive.type === 'nfm_reply') {
-      return {
-        type: 'flowReply',
+      const responseJson = messageObject.interactive.nfm_reply.response_json
+      let parsed: unknown = undefined
+      try {
+        parsed = JSON.parse(responseJson)
+      } catch (error: unknown) {
+        return err({
+          code: 'INVALID_FLOW_REPLY',
+          extraParams: { error, got: responseJson, reason: 'invalid JSON' }
+        })
+      }
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return err({
+          code: 'INVALID_FLOW_REPLY',
+          extraParams: { got: typeof parsed, reason: 'expected JSON object' }
+        })
+      }
+      return ok({
+        data: { ...parsed },
         from: messageObject.from,
         id: messageObject.id,
-        data: JSON.parse(messageObject.interactive.nfm_reply.response_json) as { [key: string]: unknown }
-      }
+        type: 'flowReply'
+      })
     }
 
     if (['image', 'video', 'document', 'sticker', 'audio'].includes(messageObject.type)) {
-      const media = { id: '', caption: '', mimeType: '' }
+      const media = { caption: '', id: '', mimeType: '' }
       switch (messageObject.type) {
-        case 'image':
+        case 'image': {
           media.id = messageObject.image.id
           media.caption = messageObject.image.caption
           media.mimeType = messageObject.image.mime_type
           break
-        case 'video':
+        }
+        case 'video': {
           media.id = messageObject.video.id
           media.caption = messageObject.video.caption
           media.mimeType = messageObject.video.mime_type
           break
-        case 'document':
+        }
+        case 'document': {
           media.id = messageObject.document.id
           media.caption = messageObject.document.caption
           media.mimeType = messageObject.document.mime_type
           break
-        case 'sticker':
+        }
+        case 'sticker': {
           media.id = messageObject.sticker.id
           media.mimeType = messageObject.sticker.mime_type
           break
-        case 'audio':
+        }
+        case 'audio': {
           media.id = messageObject.audio.id
           media.mimeType = messageObject.audio.mime_type
           break
+        }
       }
 
       const mediaUrl = await this.getMediaUrl({ mediaId: media.id })
-      const mediaBlob = await this.getMedia({ mediaUrl })
 
-      return {
-        type: 'media',
+      if (mediaUrl.isErr()) {
+        return errorHandlerResult(mediaUrl.error, this.logger, {
+          GET_MEDIA_URL_ERROR: { code: 'GET_MEDIA_URL_ERROR' }
+        })
+      }
+
+      const mediaBlob = await this.getMedia({ mediaUrl: mediaUrl.value.mediaUrl })
+
+      if (mediaBlob.isErr()) {
+        return errorHandlerResult(mediaBlob.error, this.logger, {
+          GET_MEDIA_ERROR: { code: 'GET_MEDIA_ERROR' }
+        })
+      }
+
+      return ok({
+        blob: mediaBlob.value,
         from: messageObject.from,
         id: messageObject.id,
-        blob: mediaBlob,
-        mimeType: media.mimeType,
         message: media.caption,
-        source: 'user'
-      }
+        mimeType: media.mimeType,
+        source: 'user',
+        type: 'media'
+      })
     }
 
-    return {
-      type: 'message',
-      from: messageObject.from,
-      ...this.getMessageText(messageObject)
-    }
+    return ok({ from: messageObject.from, type: 'message', ...this.getMessageText(messageObject) })
   }
 
-  private getMessageText(message: Message): { id: string, message: string, source: Source } {
-    const id = message.id
+  private getMessageText(message: Message): { id: string; message: string; source: Source } {
+    const { id } = message
     switch (message.type) {
-      case 'text':
+      case 'text': {
         return { id, message: message.text.body, source: 'user' }
-      case 'interactive':
-        if (message.interactive.type === 'nfm_reply') {
-          return { id, message: 'Flow message', source: 'flow' }
-        }
+      }
+      case 'interactive': {
         if (message.interactive.type === 'list_reply') {
           return { id, message: message.interactive.list_reply.id, source: 'list' }
         }
+        if (message.interactive.type === 'nfm_reply') {
+          // Unreachable at runtime — handleWebhook returns flowReply for nfm_reply first.
+          return { id, message: 'Flow message', source: 'flow' }
+        }
         return { id, message: message.interactive.button_reply.id, source: 'button' }
-      case 'button':
+      }
+      case 'button': {
         return { id, message: message.button.payload, source: 'button' }
-      default:
+      }
+      default: {
         return { id, message: 'Unsupported message type', source: 'user' }
+      }
     }
+  }
+
+  // Ponytail: 13+ call sites use this exact translate-and-log pattern; helper keeps them to one line.
+  private mapSendError<T, O extends string>(
+    response: Result<T, ErrorBuilder<{ code: 'SEND_REQUEST_ERROR' }>>,
+    outerCode: O,
+    extraParams: Record<string, unknown>
+  ): Result<T, ErrorBuilder<{ code: O }>> {
+    if (response.isErr()) {
+      return errorHandlerResult(response.error, this.logger, {
+        SEND_REQUEST_ERROR: {
+          code: outerCode,
+          extraParams: { ...extraParams, error: response.error }
+        }
+      })
+    }
+    return ok(response.value)
   }
 }
 
-export const defaultWsApi = new WsApi()
+// Ponytail: lazy construction via Proxy so importing this module never throws on missing env.
+let defaultInstance: WsApi | undefined = undefined
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment
+const defaultWsApi: WsApi = new Proxy({} as WsApi, {
+  get(_target, prop) {
+    const instance = defaultInstance ?? new WsApi()
+    defaultInstance = instance
+    return Reflect.get(instance, prop, instance)
+  }
+})
+
+export { defaultWsApi, WsApi }

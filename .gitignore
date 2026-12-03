@@ -1,6 +1,5 @@
-.turbo
 node_modules
-
+.turbo
 .vscode
-
-pnpm-lock.yaml
+.env
+*.tgz

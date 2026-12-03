@@ -1,36 +1,32 @@
 {
   "name": "playground",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc && vite build",
-    "preview": "vite preview",
-    "lint": "eslint .",
-    "check-types": "vue-tsc --noEmit"
+    "preview": "vp preview"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.1.18",
-    "@vueuse/core": "14.1.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@vueuse/core": "15.1.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "lucide-vue-next": "0.562.0",
-    "pinia": "3.0.4",
+    "lucide-vue-next": "1.0.0",
+    "pinia": "4.1.0",
     "radix-vue": "1.9.17",
-    "tailwind-merge": "3.4.0",
+    "tailwind-merge": "3.7.3",
     "tailwindcss-animate": "1.0.7",
-    "vue": "3.5.26",
+    "vue": "3.5.47",
     "vue-sonner": "2.0.9",
     "ws-cloud-api": "workspace:*"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
-    "@vitejs/plugin-vue": "6.0.3",
-    "shiki": "3.20.0",
-    "tailwindcss": "4.1.18",
+    "@vitejs/plugin-vue": "6.1.1",
+    "shiki": "4.6.0",
+    "tailwindcss": "4.3.5",
     "typescript": "catalog:",
-    "vite": "7.3.0",
-    "vue-tsc": "3.2.1"
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vue-tsc": "3.3.14"
   }
 }
