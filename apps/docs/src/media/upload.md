@@ -36,8 +36,8 @@ A `Result`.
 ## Example usage
 
 ```ts
-import { WsApi } from 'ws-cloud-api'
 import { readFileSync } from 'node:fs'
+import { WsApi } from 'ws-cloud-api'
 
 const ws = new WsApi()
 

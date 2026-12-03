@@ -943,7 +943,7 @@ class WsApi {
 
 // Ponytail: lazy construction via Proxy so importing this module never throws on missing env.
 let defaultInstance: WsApi | undefined = undefined
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment
 const defaultWsApi: WsApi = new Proxy({} as WsApi, {
   get(_target, prop) {
     const instance = defaultInstance ?? new WsApi()

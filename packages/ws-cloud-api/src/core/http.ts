@@ -60,12 +60,19 @@ function createHttpClient(config: ResolvedConfig): HttpClient {
       ErrorBuilder<{ code: 'HTTP_REQUEST_ERROR' } | { code: 'UNEXPECTED_ERROR' }>
     >
   > {
-    let requestId = id
+    let requestId: string | undefined = id
 
     if (id === 'phoneNumberId') {
       requestId = config.phoneNumberId
     } else if (id === 'businessId') {
       requestId = config.businessId
+    }
+
+    if (requestId === undefined) {
+      return err({
+        code: 'HTTP_REQUEST_ERROR',
+        data: { reason: `Missing "${id}" in the configuration` }
+      })
     }
 
     try {

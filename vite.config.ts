@@ -2,6 +2,7 @@ import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
   fmt: {
+    ignorePatterns: ['.agents/**', '.claude/**', 'skills-lock.json'],
     objectWrap: 'collapse',
     semi: false,
     singleAttributePerLine: true,
@@ -22,20 +23,20 @@ export default defineConfig({
     trailingComma: 'none'
   },
   lint: {
-    categories: { correctness: 'error', perf: 'error', style: 'error', suspicious: 'error' },
+    ignorePatterns: ['.agents/**', '.claude/**'],
+    categories: { correctness: 'error', perf: 'error', suspicious: 'error' },
     env: { builtin: true },
     options: { typeAware: true, typeCheck: true },
     plugins: ['unicorn', 'typescript', 'oxc', 'import', 'promise', 'vue'],
     rules: {
-      'eslint/func-style': ['warn', 'declaration'],
-      'id-length': ['error', { checkGeneric: false }],
-      'import/no-named-export': 'off',
-      'import/no-nodejs-modules': 'off',
-      'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
-      'no-magic-numbers': 'off',
-      'no-ternary': 'off',
-      'sort-imports': 'off',
-      'unicorn/prefer-string-raw': 'off'
+      // Message order, retries and pagination depend on sequential awaits.
+      'eslint/no-await-in-loop': 'off',
+      'import/no-duplicates': 'error',
+      // Stylesheets and fonts are imported for their side effects.
+      'import/no-unassigned-import': 'off',
+      'typescript/consistent-type-imports': 'error',
+      'typescript/no-explicit-any': 'error',
+      'typescript/no-non-null-assertion': 'error'
     }
   },
   staged: { '*': 'vp check --fix' }

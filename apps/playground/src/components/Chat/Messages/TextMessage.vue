@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { format } from '@/utils/ws-format'
 
-defineProps<{
-  message: string
-  time: string
-}>()
+defineProps<{ message: string; time: string }>()
 </script>
 
 <template>

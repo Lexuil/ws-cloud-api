@@ -1,7 +1,7 @@
 // oxlint-disable typescript/no-unsafe-type-assertion
 // oxlint-disable eslint/no-underscore-dangle
 import { err, ok } from 'neverthrow'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { HttpClient } from '@/core/http'
 import type { WsRequest } from '@/types/webhook'

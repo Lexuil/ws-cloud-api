@@ -36,10 +36,7 @@ function addListMessage(): void {
     id: Date.now(),
     list: lists
       .filter((list) => list.title !== '')
-      .map((item) => ({
-        description: item.description,
-        title: item.title
-      })),
+      .map((item) => ({ description: item.description, title: item.title })),
     text,
     type: 'list'
   })

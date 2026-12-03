@@ -2,10 +2,7 @@
 import useDropdown from '@/composables/useDropdown'
 const { closeMenu, menuIsOpen } = useDropdown()
 
-defineProps<{
-  triggerClass: string
-  dropdownClass: string
-}>()
+defineProps<{ triggerClass: string; dropdownClass: string }>()
 </script>
 
 <template>

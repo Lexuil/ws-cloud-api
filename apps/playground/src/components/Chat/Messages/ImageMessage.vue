@@ -1,8 +1,5 @@
 <script setup lang="ts">
-defineProps<{
-  link: string
-  time: string
-}>()
+defineProps<{ link: string; time: string }>()
 </script>
 
 <template>

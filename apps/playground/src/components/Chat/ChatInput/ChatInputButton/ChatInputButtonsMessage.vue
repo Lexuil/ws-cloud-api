@@ -17,12 +17,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useMessagesStore } from '@/stores/messagesStore'
 
-const form = reactive<Record<string, string>>({
-  button1: '',
-  button2: '',
-  button3: '',
-  text: ''
-})
+const form = reactive<Record<string, string>>({ button1: '', button2: '', button3: '', text: '' })
 
 const { addMessage } = useMessagesStore()
 
@@ -33,12 +28,7 @@ function addButtonMessage(): void {
     return
   }
 
-  addMessage({
-    buttons: [button1, button2, button3],
-    id: Date.now(),
-    text,
-    type: 'button'
-  })
+  addMessage({ buttons: [button1, button2, button3], id: Date.now(), text, type: 'button' })
 
   form.text = ''
   form.button1 = ''

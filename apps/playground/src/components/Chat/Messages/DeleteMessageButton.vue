@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { useMessagesStore } from '@/stores/messagesStore'
 
-defineProps<{
-  messageId: number
-}>()
+defineProps<{ messageId: number }>()
 
 const messages = useMessagesStore()
 </script>

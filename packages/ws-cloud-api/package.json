@@ -1,17 +1,20 @@
 {
   "name": "ws-cloud-api",
   "version": "0.19.0-beta",
-  "description": "WhatsApp Cloud API for NodeJS",
+  "description": "Typed WhatsApp Cloud API client for Node.js",
   "keywords": [
-    "api",
-    "cloud",
-    "media",
-    "messaging",
-    "nodejs",
+    "chatbot",
+    "cloud-api",
+    "meta",
+    "typescript",
     "webhook",
-    "whatsapp"
+    "whatsapp",
+    "whatsapp-business",
+    "whatsapp-cloud-api"
   ],
   "homepage": "https://ws-cloud-api.lexuil.com/",
+  "bugs": "https://github.com/Lexuil/ws-cloud-api/issues",
+  "license": "MIT",
   "author": {
     "name": "Lexuil",
     "email": "lexuil.dev@gmail.com",
@@ -19,12 +22,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Lexuil/ws-cloud-api.git"
+    "url": "git+https://github.com/Lexuil/ws-cloud-api.git",
+    "directory": "packages/ws-cloud-api"
   },
   "files": [
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.cts",
@@ -38,35 +43,30 @@
   "scripts": {
     "build": "vp pack",
     "release": "bumpp",
-    "prepublishOnly": "pnpm run build",
-    "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration",
-    "test:watch": "vitest",
+    "prepublishOnly": "vp pack",
+    "test": "vp test run",
+    "test:watch": "vp test",
+    "typecheck": "tsc --noEmit",
     "smoke:media": "bun run ./scripts/smoke/media.ts",
     "smoke:messages": "bun run ./scripts/smoke/messages.ts",
     "smoke:templates": "bun run ./scripts/smoke/templates.ts"
   },
   "dependencies": {
-    "arktype": "2.2.0",
+    "arktype": "3.0.1",
     "neverthrow": "8.2.0",
     "ofetch": "1.5.1"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "0.18.5",
     "@types/node": "catalog:",
-    "@typescript/native-preview": "7.0.0-dev.20260316.1",
-    "dotenv": "17.4.2",
-    "jiti": "2.7.0",
-    "pino": "10.3.1",
+    "bumpp": "12.3.0",
+    "pino": "10.4.0",
+    "publint": "0.3.25",
     "typescript": "catalog:",
-    "vite-plus": "catalog:",
-    "vitest": "catalog:"
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   },
-  "peerDependencies": {
-    "pino": "^10.1.0"
-  },
-  "peerDependenciesMeta": {
-    "pino": {
-      "optional": true
-    }
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

@@ -14,11 +14,7 @@ function addTextMessage(): void {
     return
   }
 
-  messages.addMessage({
-    id: Date.now(),
-    text: content.value.trim(),
-    type: 'text'
-  })
+  messages.addMessage({ id: Date.now(), text: content.value.trim(), type: 'text' })
   content.value = ''
   textArea.value?.style.setProperty('height', '40px')
 }

@@ -7,10 +7,7 @@ defineProps<{
   message: string
   time: string
   buttonText: string
-  list: {
-    title: string
-    description: string
-  }[]
+  list: { title: string; description: string }[]
 }>()
 
 const showModal = ref(false)

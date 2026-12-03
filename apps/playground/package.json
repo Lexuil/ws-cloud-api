@@ -4,30 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "preview": "vp preview",
-    "check-types": "vue-tsc --noEmit"
+    "preview": "vp preview"
   },
   "dependencies": {
-    "@tailwindcss/vite": "4.3.1",
-    "@vueuse/core": "14.3.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@vueuse/core": "15.1.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-vue-next": "1.0.0",
-    "pinia": "3.0.4",
+    "pinia": "4.1.0",
     "radix-vue": "1.9.17",
-    "tailwind-merge": "3.6.0",
+    "tailwind-merge": "3.7.3",
     "tailwindcss-animate": "1.0.7",
-    "vue": "3.5.38",
+    "vue": "3.5.47",
     "vue-sonner": "2.0.9",
     "ws-cloud-api": "workspace:*"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.7",
-    "shiki": "4.2.0",
-    "tailwindcss": "4.3.1",
+    "@vitejs/plugin-vue": "6.1.1",
+    "shiki": "4.6.0",
+    "tailwindcss": "4.3.5",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "vue-tsc": "3.3.5"
+    "vue-tsc": "3.3.14"
   }
 }

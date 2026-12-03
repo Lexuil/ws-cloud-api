@@ -11,14 +11,9 @@ function addFileMessage(event: Event): void {
   }
 
   const reader = new FileReader()
-  reader.onload = () => {
-    messages.addMessage({
-      file,
-      id: Date.now(),
-      link: reader.result as string,
-      type: 'file'
-    })
-  }
+  reader.addEventListener('load', () => {
+    messages.addMessage({ file, id: Date.now(), link: reader.result as string, type: 'file' })
+  })
   reader.readAsDataURL(file)
   target.value = ''
 }

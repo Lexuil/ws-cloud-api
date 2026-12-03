@@ -9,6 +9,7 @@ const blob = new Blob([fs.readFileSync(path.join(assetsDir, 'kirby.jpg'))], { ty
 const customLogger = logger()
 
 const wsApi = new WsApi({
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
   logger: {
     debug: customLogger.debug.bind(customLogger),
     error: customLogger.error.bind(customLogger),

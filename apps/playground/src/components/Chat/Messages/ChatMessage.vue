@@ -7,10 +7,7 @@ import ListMessage from './ListMessage.vue'
 import TextMessage from './TextMessage.vue'
 import VideoMessage from './VideoMessage.vue'
 
-defineProps<{
-  message: Message
-  time: string
-}>()
+defineProps<{ message: Message; time: string }>()
 </script>
 
 <template>

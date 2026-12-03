@@ -8,11 +8,7 @@ import { DropdownMenuSeparator } from 'radix-vue'
 
 import { cn } from '@/lib/utils'
 
-const props = defineProps<
-  DropdownMenuSeparatorProps & {
-    class?: HTMLAttributes['class']
-  }
->()
+const props = defineProps<DropdownMenuSeparatorProps & { class?: HTMLAttributes['class'] }>()
 
 const delegatedProps = computed(() => {
   const { class: _, ...delegated } = props
