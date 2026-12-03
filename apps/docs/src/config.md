@@ -1,4 +1,5 @@
 ---
+description: Options of WhatsAppClient, environment variables, token rotation, several phone numbers, logs and endpoints that are not covered
 outline: deep
 ---
 

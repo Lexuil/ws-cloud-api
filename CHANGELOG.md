@@ -17,6 +17,7 @@ To update from `0.19.0-beta`, follow the [migration guide](https://ws-cloud-api.
 - Templates: `listAll`, `get`, `edit`, `delete`, `deleteByName`, `getAnalytics` and `enableAnalytics`, a `status` filter, and the types of carousels and limited-time offers.
 - `uploads.create`, which returns the handle that templates with media need. It can continue an interrupted upload.
 - `tokens.inspect`, `tokens.exchange` and `tokens.createForSystemUser`.
+- A skill for coding agents, inside the package. Link it with `npx skills sync`.
 - The `appId` and `appSecret` options. With `appSecret`, requests include an `appsecret_proof`.
 - `decryptFlowRequest` in `ws-cloud-api/flows-endpoint`, to build the endpoint of a Flow.
 - `messages.markAsRead` and `media.delete`.

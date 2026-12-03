@@ -1,4 +1,5 @@
 ---
+description: Events of received messages, their contents and the statuses of sent messages
 outline: deep
 ---
 

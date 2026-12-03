@@ -1,4 +1,5 @@
 ---
+description: Send templates with variables, media, buttons and one-time codes
 outline: deep
 ---
 

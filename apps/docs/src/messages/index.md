@@ -1,4 +1,5 @@
 ---
+description: Text, replies, recipients without a phone number, reactions, locations, contacts and read receipts
 outline: deep
 ---
 

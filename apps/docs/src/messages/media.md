@@ -1,4 +1,5 @@
 ---
+description: Send, upload and download images, videos, audios, documents and stickers
 outline: deep
 ---
 

@@ -1,4 +1,5 @@
 ---
+description: Register phone numbers and change their name, PIN and settings
 outline: deep
 ---
 

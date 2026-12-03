@@ -1,3 +1,7 @@
+---
+description: Events about templates, Flows, phone numbers and the account
+---
+
 # Account events
 
 These events are about your account, not about a conversation. Subscribe the app to their fields in the [Meta App Dashboard](https://developers.facebook.com/apps). All of them have `timestamp`, `businessAccountId` and `raw`.

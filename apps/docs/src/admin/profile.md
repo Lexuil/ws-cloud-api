@@ -1,4 +1,5 @@
 ---
+description: Business profile, QR codes and blocked users
 outline: deep
 ---
 

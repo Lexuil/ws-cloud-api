@@ -1,3 +1,7 @@
+---
+description: Products, product lists, product carousels and the catalog
+---
+
 # Products
 
 These messages need a [catalog connected to your account](https://developers.facebook.com/documentation/business-messaging/whatsapp/catalogs/catalogs-overview). A `productRetailerId` is your own identifier of the product in the catalog.

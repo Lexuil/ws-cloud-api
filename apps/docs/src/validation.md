@@ -1,3 +1,7 @@
+---
+description: Check requests at runtime with ArkType, Zod or any Standard Schema library
+---
+
 # Validation
 
 The types check the requests at compile time. To check them at runtime too, pass schemas from any library that supports [Standard Schema](https://standardschema.dev), such as Zod, Valibot or ArkType. Without `schemas`, there is no runtime validation.

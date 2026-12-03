@@ -36,4 +36,12 @@ features:
     title: Errors you can act on
     details: Nothing is thrown. Each error keeps the details from Meta and says whether to retry.
     link: /errors
+  - icon: 🧪
+    title: A playground
+    details: Try every method in a simulator, without an account, and see what it does.
+    link: https://ws-cloud-api-playgorund.lexuil.com
+  - icon: 🤖
+    title: Ready for AI agents
+    details: A skill inside the package, and every page in Markdown.
+    link: /agents
 ---

@@ -1,3 +1,7 @@
+---
+description: Install ws-cloud-api, send the first message and understand the 24-hour window
+---
+
 # Getting started
 
 `ws-cloud-api` is a typed client for the [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp). It requires Node.js 22 or later. The client also works in browsers, Bun and other runtimes with `fetch`.
@@ -62,4 +66,5 @@ await whatsapp.messages.sendTemplate({ to: '573001234567', name: 'hello_world', 
 
 - [Configure the client](./config)
 - [Receive messages with webhooks](./webhooks/setup)
+- [Teach the library to your coding agent](./agents)
 - Try every method in the [playground](https://ws-cloud-api-playgorund.lexuil.com). Its simulator needs no account, and it shows the code, the request, the response and the webhooks of each operation

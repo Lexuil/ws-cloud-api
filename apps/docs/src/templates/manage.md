@@ -1,4 +1,5 @@
 ---
+description: List, create, edit and delete templates, upload their examples and read their analytics
 outline: deep
 ---
 

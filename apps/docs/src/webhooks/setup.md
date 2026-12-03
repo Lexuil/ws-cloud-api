@@ -1,4 +1,5 @@
 ---
+description: Verify and receive webhooks with Request and Response or Express, and the rules to follow
 outline: deep
 ---
 

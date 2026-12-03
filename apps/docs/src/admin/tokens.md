@@ -1,3 +1,7 @@
+---
+description: Inspect, renew and create access tokens
+---
+
 # Tokens
 
 These methods need `appId` and `appSecret`, so never use them in a browser.

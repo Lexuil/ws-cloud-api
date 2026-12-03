@@ -170,6 +170,10 @@ switch (request.type) {
 
 Send the encrypted response as plain text, in less than 10 seconds.
 
+## AI agents
+
+The package includes a skill for coding agents. Link it to your project with `npx skills sync`. The docs are also in Markdown: start at [llms.txt](https://ws-cloud-api.lexuil.com/llms.txt), or read [how to use them](https://ws-cloud-api.lexuil.com/agents).
+
 ## Links
 
 - [Documentation](https://ws-cloud-api.lexuil.com/)

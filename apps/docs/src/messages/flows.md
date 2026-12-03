@@ -1,3 +1,7 @@
+---
+description: Send a Flow and validate its answers
+---
+
 # Flow messages
 
 [Meta documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/sendingaflow)

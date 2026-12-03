@@ -1,9 +1,15 @@
 import { defineConfig } from 'vitepress'
 
+import { getMarkdownPath, writeMarkdownDocs } from './llms'
+
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   description: 'Typed client for the WhatsApp Cloud API',
   srcDir: './src',
+  buildEnd: writeMarkdownDocs,
+  transformHead: ({ page }) => [
+    ['link', { rel: 'alternate', type: 'text/markdown', href: `/${getMarkdownPath(page)}` }]
+  ],
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     logo: '/logo.svg',
@@ -24,6 +30,7 @@ export default defineConfig({
           { text: 'Configuration', link: '/config' },
           { text: 'Errors', link: '/errors' },
           { text: 'Validation', link: '/validation' },
+          { text: 'Use with AI agents', link: '/agents' },
           { text: 'Migrate from 0.19', link: '/migration' }
         ]
       },

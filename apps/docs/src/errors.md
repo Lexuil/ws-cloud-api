@@ -1,3 +1,7 @@
+---
+description: The Result of each method, the error codes, the categories of the errors from Meta and the retries
+---
+
 # Errors
 
 Methods return a [`neverthrow`](https://github.com/supermacro/neverthrow) `Result`. Expected failures are never thrown:
