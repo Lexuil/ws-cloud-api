@@ -5,6 +5,7 @@ import { toBubble } from '@/lib/bubble'
 import { createCurl, createSnippet, createWebhookSnippet, formatLiteral } from '@/lib/code'
 import { getPath, setPath } from '@/lib/data'
 import { parseRichText } from '@/lib/rich-text'
+import { matchesQuery } from '@/lib/search'
 import { Simulator } from '@/lib/simulator'
 import { createMessageComponents } from '@/lib/templates'
 import { createMessageWebhook, replies, samples } from '@/lib/webhooks'
@@ -109,5 +110,20 @@ describe('templates', () => {
     expect(
       toBubble({ template: { language: { code: 'es' }, name: 'other' }, type: 'template' }, []).note
     ).toBeDefined()
+  })
+})
+
+describe('matchesQuery', () => {
+  const texts = ['pedido_enviado', 'es_CO · APPROVED', 'Tu código llega mañana', undefined]
+
+  it.each(['', 'pedido env', 'PEDIDO_ENVIADO', 'codigo', 'approved pedido', 'es_co'])(
+    'finds "%s"',
+    (query) => {
+      expect(matchesQuery(query, texts)).toBe(true)
+    }
+  )
+
+  it('needs every word', () => {
+    expect(matchesQuery('pedido rejected', texts)).toBe(false)
   })
 })

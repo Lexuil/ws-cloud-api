@@ -18,6 +18,7 @@ import { toBubble, toTemplateBubble } from '@/lib/bubble'
 import { createSnippet, createWebhookSnippet } from '@/lib/code'
 import { asData, asList, asText, isData } from '@/lib/data'
 import { Simulator } from '@/lib/simulator'
+import { getComponent } from '@/lib/templates'
 import { createTracedFetch } from '@/lib/trace'
 import { createMessageId, createMessageWebhook, replies, samples } from '@/lib/webhooks'
 import { findOperation, operations } from '@/operations'
@@ -402,6 +403,8 @@ interface LookupItem {
   value: string
   label: string
   details?: string
+  /** Content that helps to recognize it. */
+  text?: string
   /** Other fields that the choice fills. */
   item: Data
 }
@@ -420,6 +423,7 @@ function toLookupItem(kind: Lookup, item: Data): LookupItem {
         details: `${read('language')} · ${read('status')}`,
         item,
         label: read('name'),
+        text: asText(getComponent(item, 'BODY')?.['text']),
         value: read('name')
       }
     }
