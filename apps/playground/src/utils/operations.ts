@@ -202,7 +202,7 @@ const groups: { name: string; operations: Operation[] }[] = [
                 title: 'Welcome'
               }
             ],
-            version: '7.0'
+            version: '7.3'
           }
         },
         note: 'Replaces the content of the Flow. Check the validation errors in the result.',

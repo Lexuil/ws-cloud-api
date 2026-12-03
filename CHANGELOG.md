@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
+To update from `0.19.0-beta`, follow the [migration guide](https://ws-cloud-api.lexuil.com/migration).
+
 ### Added
 
 - `WhatsAppClient`, with methods grouped in `messages`, `media` and `templates`. `phone()` returns a client for another phone number, and `request()` calls endpoints that the library does not cover yet.

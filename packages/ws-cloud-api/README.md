@@ -3,12 +3,12 @@
 Typed client for the [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp). Send messages and templates, manage media and handle webhooks.
 
 > [!WARNING]
-> The API is being redesigned for 1.0 and will have breaking changes. Pin an exact version. The [documentation site](https://ws-cloud-api.lexuil.com/) still describes `0.19.0-beta`.
+> Version 1.0 is in beta and can have breaking changes, so pin an exact version. If you use `0.19.0-beta`, read the [migration guide](https://ws-cloud-api.lexuil.com/migration).
 
 ## Install
 
 ```sh
-npm install ws-cloud-api
+npm install ws-cloud-api@beta
 ```
 
 Requires Node.js 22 or later.
