@@ -119,6 +119,158 @@ describe('parseWebhook', () => {
       }
     ],
     [
+      {
+        location: { address: 'A', latitude: 4.5, longitude: 0, name: 'N', url: 'U' },
+        type: 'location'
+      },
+      { address: 'A', latitude: 4.5, longitude: 0, name: 'N', type: 'location', url: 'U' }
+    ],
+    [
+      { location: { latitude: 4.5 }, type: 'location' },
+      { messageType: 'location', type: 'unknown' }
+    ],
+    [
+      {
+        contacts: [
+          {
+            addresses: [{ city: 'C', country_code: 'co' }],
+            birthday: '2000-01-01',
+            emails: [{ email: 'a@example.com', type: 'WORK' }],
+            name: { first_name: 'A', formatted_name: 'A B', last_name: 'B' },
+            org: { company: 'O' },
+            origin: 'other',
+            phones: [{ phone: '+1 555', type: 'MOBILE', wa_id: '1555' }],
+            urls: [{ url: 'https://example.com' }],
+            vcard: 'VCARD'
+          }
+        ],
+        type: 'contacts'
+      },
+      {
+        contacts: [
+          {
+            addresses: [{ city: 'C', countryCode: 'co' }],
+            birthday: '2000-01-01',
+            emails: [{ email: 'a@example.com', type: 'WORK' }],
+            name: { first: 'A', formatted: 'A B', last: 'B' },
+            organization: { company: 'O' },
+            origin: 'other',
+            phones: [{ phone: '+1 555', type: 'MOBILE', waId: '1555' }],
+            urls: [{ url: 'https://example.com' }],
+            vcard: 'VCARD'
+          }
+        ],
+        type: 'contacts'
+      }
+    ],
+    [
+      {
+        contacts: [{ origin: 'contact_request', phones: [{ phone: '1555', wa_id: '1555' }] }],
+        type: 'contacts'
+      },
+      {
+        contacts: [
+          {
+            addresses: [],
+            emails: [],
+            origin: 'contact_request',
+            phones: [{ phone: '1555', waId: '1555' }],
+            urls: []
+          }
+        ],
+        type: 'contacts'
+      }
+    ],
+    [
+      {
+        order: {
+          catalog_id: 'C',
+          product_items: [
+            { currency: 'USD', item_price: 7.99, product_retailer_id: 'A', quantity: 2 }
+          ],
+          text: 'T'
+        },
+        type: 'order'
+      },
+      {
+        catalogId: 'C',
+        products: [{ currency: 'USD', price: 7.99, productRetailerId: 'A', quantity: 2 }],
+        text: 'T',
+        type: 'order'
+      }
+    ],
+    [
+      {
+        interactive: {
+          product: {
+            currency_code: 'USD',
+            price_amount: 1000,
+            retailer_id: 'A',
+            sale_price_amount: 800,
+            title: 'T'
+          },
+          type: 'product'
+        },
+        type: 'interactive'
+      },
+      {
+        currency: 'USD',
+        price: 1,
+        productRetailerId: 'A',
+        salePrice: 0.8,
+        title: 'T',
+        type: 'product'
+      }
+    ],
+    [
+      {
+        interactive: {
+          nfm_reply: {
+            name: 'address_message',
+            response_json: '{"saved_address_id":"1","values":{"city":"Mumbai"}}'
+          },
+          type: 'nfm_reply'
+        },
+        type: 'interactive'
+      },
+      {
+        responseJson: '{"saved_address_id":"1","values":{"city":"Mumbai"}}',
+        savedAddressId: '1',
+        type: 'addressReply',
+        values: { city: 'Mumbai' }
+      }
+    ],
+    [
+      {
+        edit: {
+          message: { context: { id: 'M0' }, image: { ...media, caption: 'C' }, type: 'image' },
+          original_message_id: 'wamid.0'
+        },
+        type: 'edit'
+      },
+      {
+        content: { ...parsedMedia, caption: 'C', type: 'image' },
+        messageId: 'wamid.0',
+        type: 'edit'
+      }
+    ],
+    [
+      { edit: { message: { type: 'hologram' }, original_message_id: 'wamid.0' }, type: 'edit' },
+      { content: { messageType: 'hologram', type: 'unknown' }, messageId: 'wamid.0', type: 'edit' }
+    ],
+    [
+      { edit: { message: { type: 'edit' }, original_message_id: 'wamid.0' }, type: 'edit' },
+      { messageType: 'edit', type: 'unknown' }
+    ],
+    [
+      { revoke: { original_message_id: 'wamid.0' }, type: 'revoke' },
+      { messageId: 'wamid.0', type: 'revoke' }
+    ],
+    ...['contacts', 'order', 'system', 'edit', 'revoke'].map((type): [object, MessageContent] => [
+      { type },
+      { messageType: type, type: 'unknown' }
+    ]),
+    [
       { hologram: {}, type: 'hologram' },
       { messageType: 'hologram', type: 'unknown' }
     ],
@@ -145,6 +297,41 @@ describe('parseWebhook', () => {
     )
     expect(event).toMatchObject({ from: { name: 'NAME', userId: 'US.1' }, type: 'message' })
     expect(event).not.toHaveProperty('from.phone', expect.anything())
+  })
+
+  it('returns the new identifiers of a user, without a phone number or contacts', () => {
+    const { from: _from, from_user_id: _userId, ...withoutUser } = message
+    const system = { previous_user_id: 'US.1', type: 'user_changed_user_id', user_id: 'US.2' }
+    const messages = [
+      {
+        ...message,
+        system: { body: 'B', type: 'user_changed_number', wa_id: '1666' },
+        type: 'system'
+      },
+      { ...withoutUser, system, type: 'system' }
+    ]
+    expect(parseWebhook(payload(change({ messages, metadata })))).toMatchObject([
+      {
+        content: { newPhone: '1666', systemType: 'user_changed_number', text: 'B', type: 'system' },
+        from: { phone: '1555' }
+      },
+      {
+        content: {
+          newPhone: undefined,
+          newUserId: 'US.2',
+          previousUserId: 'US.1',
+          systemType: 'user_changed_user_id'
+        },
+        from: { phone: undefined }
+      }
+    ])
+  })
+
+  it('returns the group of a message', () => {
+    expect(parseMessage({ group_id: 'GROUP', text: { body: 'Hi' }, type: 'text' })).toMatchObject({
+      from: { phone: '1555' },
+      groupId: 'GROUP'
+    })
   })
 
   it('returns the context and the ad', () => {

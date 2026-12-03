@@ -6,6 +6,10 @@ import { schemas } from 'ws-cloud-api/arktype'
 import { runCase } from './run'
 
 const to = process.env.PHONE_NUMBER_RECIPIENT ?? ''
+/** ID of a received message, or the URL of a sticker. */
+const argument = process.argv.at(3) ?? ''
+const catalogId = process.env.CATALOG_ID ?? ''
+const productRetailerIds = (process.env.PRODUCT_RETAILER_IDS ?? '').split(',')
 const { messages } = WhatsAppClient.fromEnv({ schemas })
 
 await runCase({
@@ -23,6 +27,17 @@ await runCase({
       text: 'Test buttons',
       to
     }),
+  carousel: async () =>
+    messages.sendCarousel({
+      cards: ['One', 'Two'].map((text) => ({
+        buttons: [{ id: text, title: text }],
+        media: { link: 'https://www.gstatic.com/webp/gallery/1.jpg', type: 'image' },
+        text
+      })),
+      text: 'Test carousel',
+      to
+    }),
+  catalog: async () => messages.sendCatalog({ text: 'Test catalog', to }),
   contacts: async () =>
     messages.sendContacts({
       contacts: [
@@ -84,11 +99,40 @@ await runCase({
       text: 'Test list',
       to
     }),
+  location: async () =>
+    messages.sendLocation({
+      address: 'Bogotá, Colombia',
+      latitude: 4.598_1,
+      longitude: -74.076,
+      name: 'Plaza de Bolívar',
+      to
+    }),
+  product: async () =>
+    messages.sendProduct({ catalogId, productRetailerId: productRetailerIds[0], to }),
+  'product-carousel': async () =>
+    messages.sendProductCarousel({ catalogId, productRetailerIds, text: 'Test products', to }),
+  'product-list': async () =>
+    messages.sendProductList({
+      catalogId,
+      header: 'Test products',
+      sections: [{ productRetailerIds, title: 'Section 1' }],
+      text: 'Test product list',
+      to
+    }),
   /** Needs the ID of a received message as the second argument. */
-  read: async () => messages.markAsRead(process.argv.at(3) ?? ''),
+  reaction: async () => messages.sendReaction({ emoji: '👍', messageId: argument, to }),
+  /** Needs the ID of a received message as the second argument. */
+  'reaction-remove': async () => messages.removeReaction({ messageId: argument, to }),
+  /** Needs the ID of a received message as the second argument. */
+  read: async () => messages.markAsRead(argument),
+  'request-contact': async () =>
+    messages.requestContactInfo({ text: 'Test contact information request', to }),
+  'request-location': async () => messages.requestLocation({ text: 'Test location request', to }),
+  /** Needs the URL of a WebP file as the second argument. */
+  sticker: async () => messages.sendSticker({ media: { link: argument }, to }),
   text: async () => messages.sendText({ text: 'Test message from the library', to }),
   /** Needs the ID of a received message as the second argument. */
-  typing: async () => messages.sendTypingIndicator(process.argv.at(3) ?? ''),
+  typing: async () => messages.sendTypingIndicator(argument),
   video: async () =>
     messages.sendVideo({
       media: {

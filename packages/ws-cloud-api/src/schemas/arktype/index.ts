@@ -18,6 +18,13 @@ const header = textHeader
   .or({ type: "'video'", video: media })
   .or({ document: documentMedia, type: "'document'" })
 
+function coordinate(limit: number) {
+  return type('string.numeric').narrow(
+    (value, context) =>
+      Math.abs(Number(value)) <= limit || context.mustBe(`between -${limit} and ${limit}`)
+  )
+}
+
 const request = type({
   'context?': { message_id: nonEmpty },
   messaging_product: "'whatsapp'",
@@ -76,6 +83,66 @@ const flowParameters = type({
   })
 )
 
+const body = type({ text: '0 < string <= 1024' })
+
+const mediaCard = type({
+  'body?': type({ text: '0 < string <= 160' }).or('undefined'),
+  card_index: '0 <= number.integer <= 9',
+  header: type({ image: { link: 'string.url' }, type: "'image'" }).or({
+    type: "'video'",
+    video: { link: 'string.url' }
+  }),
+  type: "'cta_url'"
+})
+
+const urlCard = mediaCard.and({
+  action: { name: "'cta_url'", parameters: { display_text: '0 < string <= 20', url: 'string.url' } }
+})
+
+const replyCard = mediaCard.and({
+  action: {
+    buttons: type({
+      quick_reply: { id: '0 < string <= 256', title: '0 < string <= 20' },
+      type: "'quick_reply'"
+    })
+      .array()
+      .atLeastLength(1)
+  }
+})
+
+const replyCards = replyCard
+  .array()
+  .narrow(
+    (cards, context) =>
+      new Set(cards.map((card) => card.action.buttons.length)).size <= 1 ||
+      context.mustBe('cards with the same number of buttons')
+  )
+
+const productCard = type({
+  action: { catalog_id: nonEmpty, product_retailer_id: nonEmpty },
+  card_index: '0 <= number.integer <= 9',
+  type: "'product'"
+})
+
+const productCards = productCard
+  .array()
+  .narrow(
+    (cards, context) =>
+      new Set(cards.map((card) => card.action.catalog_id)).size <= 1 ||
+      context.mustBe('products of the same catalog')
+  )
+
+const productSections = type({
+  product_items: type({ product_retailer_id: nonEmpty }).array().atLeastLength(1),
+  title: '0 < string <= 24'
+})
+  .array()
+  .atLeastLength(1)
+  .narrow((sections, context) => {
+    const products = sections.reduce((total, section) => total + section.product_items.length, 0)
+    return products <= 30 || context.mustBe('at most 30 products in total')
+  })
+
 /**
  * Checks the limits that Meta documents before sending a request. Pass them to the client, and
  * replace any of them with your own from another library.
@@ -97,13 +164,50 @@ const schemas = {
     type: "'document'"
   }),
   'messages.image': request.and({ image: mediaWithCaption, type: "'image'" }),
+  'messages.interactive.address_message': request.and({
+    interactive: {
+      action: {
+        name: "'address_message'",
+        parameters: {
+          country: '/^[A-Z]{2}$/',
+          'saved_addresses?': type({ id: nonEmpty, value: 'object' }).array().or('undefined'),
+          'validation_errors?': 'object | undefined',
+          'values?': 'object | undefined'
+        }
+      },
+      body,
+      'footer?': footer.or('undefined'),
+      'header?': header.or('undefined'),
+      type: "'address_message'"
+    }
+  }),
   'messages.interactive.button': request.and({
     interactive: {
       action: { buttons: replyButton.array().atLeastLength(1).atMostLength(3) },
-      body: { text: '0 < string <= 1024' },
+      body,
       'footer?': footer.or('undefined'),
       'header?': header.or('undefined'),
       type: "'button'"
+    }
+  }),
+  'messages.interactive.carousel': request.and({
+    interactive: {
+      action: {
+        cards: type('2 <= object[] <= 10').and(urlCard.array().or(replyCards).or(productCards))
+      },
+      body,
+      type: "'carousel'"
+    }
+  }),
+  'messages.interactive.catalog_message': request.and({
+    interactive: {
+      action: {
+        name: "'catalog_message'",
+        'parameters?': type({ thumbnail_product_retailer_id: nonEmpty }).or('undefined')
+      },
+      body,
+      'footer?': footer.or('undefined'),
+      type: "'catalog_message'"
     }
   }),
   'messages.interactive.cta_url': request.and({
@@ -112,7 +216,7 @@ const schemas = {
         name: "'cta_url'",
         parameters: { display_text: '0 < string <= 20', url: 'string.url' }
       },
-      body: { text: '0 < string <= 1024' },
+      body,
       'footer?': footer.or('undefined'),
       'header?': header.or('undefined'),
       type: "'cta_url'"
@@ -121,7 +225,7 @@ const schemas = {
   'messages.interactive.flow': request.and({
     interactive: {
       action: { name: "'flow'", parameters: flowParameters },
-      body: { text: '0 < string <= 1024' },
+      body,
       'footer?': footer.or('undefined'),
       'header?': header.or('undefined'),
       type: "'flow'"
@@ -136,6 +240,47 @@ const schemas = {
       type: "'list'"
     }
   }),
+  'messages.interactive.location_request_message': request.and({
+    interactive: { action: { name: "'send_location'" }, body, type: "'location_request_message'" }
+  }),
+  'messages.interactive.product': request.and({
+    interactive: {
+      action: { catalog_id: nonEmpty, product_retailer_id: nonEmpty },
+      'body?': body.or('undefined'),
+      'footer?': footer.or('undefined'),
+      type: "'product'"
+    }
+  }),
+  'messages.interactive.product_list': request.and({
+    interactive: {
+      action: { catalog_id: nonEmpty, sections: productSections },
+      body,
+      'footer?': footer.or('undefined'),
+      header: textHeader,
+      type: "'product_list'"
+    }
+  }),
+  'messages.interactive.request_contact_info': request.and({
+    interactive: {
+      action: { name: "'request_contact_info'" },
+      body,
+      type: "'request_contact_info'"
+    }
+  }),
+  'messages.location': request.and({
+    location: {
+      'address?': 'string | undefined',
+      latitude: coordinate(90),
+      longitude: coordinate(180),
+      'name?': 'string | undefined'
+    },
+    type: "'location'"
+  }),
+  'messages.reaction': request.and({
+    reaction: { emoji: 'string', message_id: nonEmpty },
+    type: "'reaction'"
+  }),
+  'messages.sticker': request.and({ sticker: media, type: "'sticker'" }),
   'messages.template': request.and({
     template: {
       'components?': 'object[] | undefined',

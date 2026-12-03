@@ -55,6 +55,44 @@ interface ListSection {
   rows: ListRow[]
 }
 
+interface ProductSection {
+  /** Up to 24 characters. */
+  title: string
+  product_items: { product_retailer_id: string }[]
+}
+
+/** Fields of an address in India, the only country that Meta supports. */
+interface Address {
+  name?: string
+  phone_number?: string
+  /** Up to 6 characters. */
+  in_pin_code?: string
+  house_number?: string
+  floor_number?: string
+  tower_number?: string
+  building_name?: string
+  address?: string
+  landmark_area?: string
+  city?: string
+  state?: string
+}
+
+type CarouselCardHeader =
+  | { type: 'image'; image: { link: string } }
+  | { type: 'video'; video: { link: string } }
+
+type CarouselCardPayload = { card_index: number } & (
+  | {
+      type: 'cta_url'
+      header: CarouselCardHeader
+      body?: TextBody
+      action:
+        | { name: 'cta_url'; parameters: { display_text: string; url: string } }
+        | { buttons: { type: 'quick_reply'; quick_reply: ReplyButton }[] }
+    }
+  | { type: 'product'; action: { product_retailer_id: string; catalog_id: string } }
+)
+
 interface ContactCard {
   name: {
     formatted_name: string
@@ -99,6 +137,7 @@ type TemplateHeaderParameter =
       type: 'location'
       location: { latitude: string; longitude: string; name: string; address: string }
     }
+  | { type: 'product'; product: { product_retailer_id: string; catalog_id: string } }
 
 type TemplateButtonComponent = {
   type: 'button'
@@ -113,6 +152,18 @@ type TemplateButtonComponent = {
       parameters: {
         type: 'action'
         action: { flow_token?: string; flow_action_data?: Record<string, unknown> }
+      }[]
+    }
+  | {
+      sub_type: 'catalog'
+      parameters: { type: 'action'; action: { thumbnail_product_retailer_id?: string } }[]
+    }
+  | {
+      sub_type: 'mpm'
+      parameters: {
+        type: 'action'
+        /** Up to 10 sections and 30 products in total. */
+        action: { thumbnail_product_retailer_id: string; sections: ProductSection[] }
       }[]
     }
 )
@@ -180,6 +231,43 @@ type InteractivePayload =
         }
       }
     }
+  | { type: 'carousel'; body: TextBody; action: { cards: CarouselCardPayload[] } }
+  | {
+      type: 'product'
+      body?: TextBody
+      footer?: TextBody
+      action: { catalog_id: string; product_retailer_id: string }
+    }
+  | {
+      type: 'product_list'
+      header: TextHeader
+      body: TextBody
+      footer?: TextBody
+      action: { catalog_id: string; sections: ProductSection[] }
+    }
+  | {
+      type: 'catalog_message'
+      body: TextBody
+      footer?: TextBody
+      action: { name: 'catalog_message'; parameters?: { thumbnail_product_retailer_id: string } }
+    }
+  | { type: 'location_request_message'; body: TextBody; action: { name: 'send_location' } }
+  | { type: 'request_contact_info'; body: TextBody; action: { name: 'request_contact_info' } }
+  | {
+      type: 'address_message'
+      header?: InteractiveHeader
+      body: TextBody
+      footer?: TextBody
+      action: {
+        name: 'address_message'
+        parameters: {
+          country: string
+          values?: Address
+          saved_addresses?: { id: string; value: Address }[]
+          validation_errors?: Partial<Record<keyof Address, string>>
+        }
+      }
+    }
 
 /** Content of a message, in the format that Meta uses. */
 type MessagePayload =
@@ -188,6 +276,13 @@ type MessagePayload =
   | { type: 'video'; video: MediaSource & { caption?: string } }
   | { type: 'audio'; audio: MediaSource & { voice?: boolean } }
   | { type: 'document'; document: MediaSource & { caption?: string; filename?: string } }
+  | { type: 'sticker'; sticker: MediaSource }
+  | {
+      type: 'location'
+      location: { latitude: string; longitude: string; name?: string; address?: string }
+    }
+  /** An empty `emoji` removes the reaction. */
+  | { type: 'reaction'; reaction: { message_id: string; emoji: string } }
   | { type: 'contacts'; contacts: ContactCard[] }
   | { type: 'interactive'; interactive: InteractivePayload }
   | {
@@ -221,6 +316,8 @@ interface SentMessage {
 }
 
 export type {
+  Address,
+  CarouselCardPayload,
   ContactCard,
   InteractiveHeader,
   InteractivePayload,
@@ -231,6 +328,7 @@ export type {
   MessagePayload,
   MessageRequest,
   MessageTarget,
+  ProductSection,
   Recipient,
   ReplyButton,
   SentMessage,

@@ -35,13 +35,13 @@ if (result.isErr()) {
 - `whatsapp.phone('OTHER_ID')` returns a client for another phone number.
 - `whatsapp.request()` calls endpoints that the library does not cover yet.
 
-| Resource    | Methods                                                                                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `messages`  | `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendDocument`, `sendFile`, `sendContacts`, `sendButtons`, `sendList`, `sendCtaUrl`, `sendFlow`, `sendTemplate`, `sendAuthTemplate`, `send`, `markAsRead`, `sendTypingIndicator` |
-| `media`     | `upload`, `get`, `download`, `delete`                                                                                                                                                                                               |
-| `templates` | `list`, `listAll`, `get`, `create`, `edit`, `delete`, `deleteByName`, `getAnalytics`, `enableAnalytics`                                                                                                                             |
-| `uploads`   | `create`, for the media examples of templates. Needs `appId`                                                                                                                                                                        |
-| `tokens`    | `inspect`, `exchange`, `createForSystemUser`. Needs `appId` and `appSecret`                                                                                                                                                         |
+| Resource    | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `messages`  | `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendDocument`, `sendFile`, `sendSticker`, `sendLocation`, `sendContacts`, `sendReaction`, `removeReaction`, `sendButtons`, `sendList`, `sendCtaUrl`, `sendCarousel`, `sendFlow`, `sendProduct`, `sendProductList`, `sendProductCarousel`, `sendCatalog`, `requestLocation`, `requestContactInfo`, `requestAddress`, `sendTemplate`, `sendAuthTemplate`, `send`, `markAsRead`, `sendTypingIndicator` |
+| `media`     | `upload`, `get`, `download`, `delete`                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `templates` | `list`, `listAll`, `get`, `create`, `edit`, `delete`, `deleteByName`, `getAnalytics`, `enableAnalytics`                                                                                                                                                                                                                                                                                                                                                 |
+| `uploads`   | `create`, for the media examples of templates. Needs `appId`                                                                                                                                                                                                                                                                                                                                                                                            |
+| `tokens`    | `inspect`, `exchange`, `createForSystemUser`. Needs `appId` and `appSecret`                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Errors
 
@@ -124,6 +124,8 @@ if (isFromMeta) {
 - Meta can omit the phone number of the user. Use `from.userId` to identify them.
 - Files are not downloaded for you: call `whatsapp.media.download(event.content.mediaId)`.
 - `parseFlowReply(event.content, schema)` validates the answers of a Flow.
+- A message can also be a change instead of something new: check the `edit`, `revoke` and `system` contents. `system` has the new phone number or ID of a user.
+- Messages from groups have a `groupId`.
 
 ## Flow endpoints
 

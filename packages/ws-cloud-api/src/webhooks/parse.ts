@@ -9,6 +9,7 @@ import type {
   MessageContext,
   MessageEvent,
   MessageReferral,
+  ReceivedContact,
   StatusEvent,
   WebhookError,
   WebhookEvent,
@@ -112,6 +113,139 @@ function parseJsonObject(json: string): Record<string, unknown> | undefined {
   }
 }
 
+function parseFormReply(reply: UnknownRecord): MessageContent | undefined {
+  const responseJson = asString(reply['response_json'])
+  if (responseJson === undefined) {
+    return undefined
+  }
+  const data = parseJsonObject(responseJson)
+  if (reply['name'] !== 'address_message') {
+    return { data, responseJson, type: 'flowReply' }
+  }
+  const values = data?.['values']
+  return {
+    responseJson,
+    savedAddressId: asString(data?.['saved_address_id']),
+    type: 'addressReply',
+    values: isRecord(values) ? values : undefined
+  }
+}
+
+/** Meta multiplies these prices by 1000. */
+function parsePrice(value: unknown): number | undefined {
+  const price = asNumber(value)
+  return price === undefined ? undefined : price / 1000
+}
+
+function parseProduct(product: UnknownRecord): MessageContent | undefined {
+  const productRetailerId = asString(product['retailer_id'])
+  return productRetailerId === undefined
+    ? undefined
+    : {
+        currency: asString(product['currency_code']),
+        description: asString(product['description']),
+        price: parsePrice(product['price_amount']),
+        productRetailerId,
+        salePrice: parsePrice(product['sale_price_amount']),
+        title: asString(product['title']),
+        type: 'product',
+        url: asString(product['url'])
+      }
+}
+
+function parseLocation(location: UnknownRecord): MessageContent | undefined {
+  const latitude = asNumber(location['latitude'])
+  const longitude = asNumber(location['longitude'])
+  return latitude === undefined || longitude === undefined
+    ? undefined
+    : {
+        address: asString(location['address']),
+        latitude,
+        longitude,
+        name: asString(location['name']),
+        type: 'location',
+        url: asString(location['url'])
+      }
+}
+
+function parseSharedContact(contact: UnknownRecord): ReceivedContact {
+  const { name, org } = contact
+  return {
+    addresses: asRecords(contact['addresses']).map((address) => ({
+      city: asString(address['city']),
+      country: asString(address['country']),
+      countryCode: asString(address['country_code']),
+      state: asString(address['state']),
+      street: asString(address['street']),
+      type: asString(address['type']),
+      zip: asString(address['zip'])
+    })),
+    birthday: asString(contact['birthday']),
+    emails: asRecords(contact['emails']).map((email) => ({
+      email: asString(email['email']),
+      type: asString(email['type'])
+    })),
+    name: isRecord(name)
+      ? {
+          first: asString(name['first_name']),
+          formatted: asString(name['formatted_name']),
+          last: asString(name['last_name']),
+          middle: asString(name['middle_name']),
+          prefix: asString(name['prefix']),
+          suffix: asString(name['suffix'])
+        }
+      : undefined,
+    organization: isRecord(org)
+      ? {
+          company: asString(org['company']),
+          department: asString(org['department']),
+          title: asString(org['title'])
+        }
+      : undefined,
+    origin: asString(contact['origin']),
+    phones: asRecords(contact['phones']).map((phone) => ({
+      phone: asString(phone['phone']),
+      type: asString(phone['type']),
+      waId: asString(phone['wa_id'])
+    })),
+    urls: asRecords(contact['urls']).map((url) => ({
+      type: asString(url['type']),
+      url: asString(url['url'])
+    })),
+    vcard: asString(contact['vcard'])
+  }
+}
+
+function parseOrder(order: UnknownRecord): MessageContent | undefined {
+  const products = asRecords(order['product_items']).map((item) => ({
+    currency: asString(item['currency']),
+    price: asNumber(item['item_price']),
+    productRetailerId: asString(item['product_retailer_id']),
+    quantity: asNumber(item['quantity'])
+  }))
+  return products.length === 0
+    ? undefined
+    : {
+        catalogId: asString(order['catalog_id']),
+        products,
+        text: asString(order['text']),
+        type: 'order'
+      }
+}
+
+function parseSystem(system: UnknownRecord): MessageContent {
+  return {
+    newParentUserId: asString(system['parent_user_id']),
+    newPhone: asString(system['wa_id']),
+    newUserId: asString(system['user_id']),
+    previousParentUserId: asString(system['previous_parent_user_id']),
+    previousUserId: asString(system['previous_user_id']),
+    systemType: asString(system['type']),
+    text: asString(system['body']),
+    type: 'system'
+  }
+}
+
 function parseInteractiveContent(interactive: UnknownRecord): MessageContent | undefined {
   const reply = asRecord(interactive[String(interactive['type'])])
   const id = asString(reply['id'])
@@ -127,10 +261,10 @@ function parseInteractiveContent(interactive: UnknownRecord): MessageContent | u
         : { description: asString(reply['description']), id, title, type: 'listReply' }
     }
     case 'nfm_reply': {
-      const responseJson = asString(reply['response_json'])
-      return responseJson === undefined
-        ? undefined
-        : { data: parseJsonObject(responseJson), responseJson, type: 'flowReply' }
+      return parseFormReply(reply)
+    }
+    case 'product': {
+      return parseProduct(reply)
     }
     default: {
       return undefined
@@ -167,6 +301,23 @@ function parseKnownContent(type: string, message: UnknownRecord): MessageContent
         ? undefined
         : { emoji: asString(value['emoji']), messageId, type }
     }
+    case 'location': {
+      return parseLocation(value)
+    }
+    case 'contacts': {
+      const contacts = asRecords(message['contacts']).map((contact) => parseSharedContact(contact))
+      return contacts.length === 0 ? undefined : { contacts, type }
+    }
+    case 'order': {
+      return parseOrder(value)
+    }
+    case 'system': {
+      return isRecord(message['system']) ? parseSystem(value) : undefined
+    }
+    case 'revoke': {
+      const messageId = asString(value['original_message_id'])
+      return messageId === undefined ? undefined : { messageId, type }
+    }
     case 'unsupported': {
       return {
         errors: parseErrors(message['errors']),
@@ -178,6 +329,20 @@ function parseKnownContent(type: string, message: UnknownRecord): MessageContent
       return undefined
     }
   }
+}
+
+function parseContent(messageType: string, message: UnknownRecord): MessageContent {
+  if (messageType === 'edit') {
+    const edit = asRecord(message['edit'])
+    const edited = asRecord(edit['message'])
+    const messageId = asString(edit['original_message_id'])
+    const editedType = asString(edited['type'])
+    // An edit cannot contain another one, which also keeps the nesting bounded.
+    if (messageId !== undefined && editedType !== undefined && editedType !== 'edit') {
+      return { content: parseContent(editedType, edited), messageId, type: 'edit' }
+    }
+  }
+  return parseKnownContent(messageType, message) ?? { messageType, type: 'unknown' }
 }
 
 function parseContext(value: unknown): MessageContext | undefined {
@@ -224,7 +389,7 @@ function parseMessage(
 
   return {
     ...base,
-    content: parseKnownContent(messageType, raw) ?? { messageType, type: 'unknown' },
+    content: parseContent(messageType, raw),
     context: parseContext(raw['context']),
     from: parseUser(
       { contacts, onlyContact },
@@ -234,6 +399,7 @@ function parseMessage(
         userId: asString(raw['from_user_id'])
       }
     ),
+    groupId: asString(raw['group_id']),
     messageId,
     raw,
     referral: parseReferral(raw['referral']),

@@ -44,9 +44,14 @@ describe.each(Object.entries(libraries))('validation with %s', (_name, schema) =
 
 describe('arktype preset', () => {
   const media = { id: 'M' }
+  const card = { media: { link: 'https://example.com/i', type: 'image' as const } }
+  const urlCard = { ...card, buttonText: 'Go', url: 'https://example.com' }
+  const reply = { id: '1', title: 'A' }
+  const replyCard = { ...card, buttons: [reply] }
+  const product = { catalogId: 'C', to }
 
   it('accepts valid messages', async () => {
-    const fetch = mockFetch(...Array.from({ length: 15 }, () => json(SENT)))
+    const fetch = mockFetch(...Array.from({ length: 29 }, () => json(SENT)))
     const { messages, templates } = makeClient(fetch, { schemas })
     const header = { image: media, type: 'image' as const }
     const results = [
@@ -69,6 +74,29 @@ describe('arktype preset', () => {
       await messages.sendFlow({ buttonText: 'Start', flowId: 'F', text: 'Hi', to }),
       await messages.sendFlow({ buttonText: 'Start', flowName: 'F', text: 'Hi', to }),
       await messages.sendAuthTemplate({ code: '123456', language: 'es', name: 'otp', to }),
+      await messages.sendSticker({ media, to }),
+      await messages.sendLocation({ latitude: -90, longitude: 180, to }),
+      await messages.sendReaction({ emoji: '👍', messageId: 'wamid.0', to }),
+      await messages.removeReaction({ messageId: 'wamid.0', to }),
+      await messages.sendCarousel({ cards: [urlCard, urlCard], text: 'Hi', to }),
+      await messages.sendCarousel({ cards: [replyCard, replyCard], text: 'Hi', to }),
+      await messages.sendProductCarousel({
+        ...product,
+        productRetailerIds: ['A', 'B'],
+        text: 'Hi'
+      }),
+      await messages.sendProduct({ ...product, productRetailerId: 'A' }),
+      await messages.sendProductList({
+        ...product,
+        header: 'H',
+        sections: [{ productRetailerIds: ['A'], title: 'S' }],
+        text: 'Hi'
+      }),
+      await messages.sendCatalog({ text: 'Hi', to }),
+      await messages.sendCatalog({ text: 'Hi', thumbnailProductRetailerId: 'A', to }),
+      await messages.requestLocation({ text: 'Hi', to }),
+      await messages.requestContactInfo({ text: 'Hi', to }),
+      await messages.requestAddress({ country: 'IN', text: 'Hi', to, values: { city: 'C' } }),
       await templates.edit('1', { category: 'UTILITY' })
     ]
 
@@ -102,6 +130,33 @@ describe('arktype preset', () => {
         to
       }),
       await messages.sendFlow({ buttonText: 'Start', flowId: '', text: 'Hi', to }),
+      await messages.sendLocation({ latitude: 91, longitude: 0, to }),
+      await messages.sendLocation({ latitude: 0, longitude: Number.NaN, to }),
+      await messages.sendReaction({ emoji: '👍', messageId: '', to }),
+      await messages.sendCarousel({ cards: [urlCard], text: 'Hi', to }),
+      await messages.sendCarousel({
+        cards: Array.from({ length: 11 }, () => urlCard),
+        text: 'Hi',
+        to
+      }),
+      await messages.sendCarousel({
+        cards: [replyCard, { ...card, buttons: [reply, reply] }],
+        text: 'Hi',
+        to
+      }),
+      await messages.sendCarousel({
+        cards: [urlCard, { ...urlCard, text: 'a'.repeat(161) }],
+        text: 'Hi',
+        to
+      }),
+      await messages.sendProductCarousel({ ...product, productRetailerIds: ['A'], text: 'Hi' }),
+      await messages.sendProductList({
+        ...product,
+        header: 'H',
+        sections: [{ productRetailerIds: Array.from({ length: 31 }, () => 'A'), title: 'S' }],
+        text: 'Hi'
+      }),
+      await messages.requestLocation({ text: '', to }),
       await templates.create({
         category: 'UTILITY',
         components: [{ text: 'Hi', type: 'BODY' }],

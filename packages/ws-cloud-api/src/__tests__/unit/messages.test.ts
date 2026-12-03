@@ -39,6 +39,27 @@ const cases: [name: string, send: Send, payload: object][] = [
     { document: { caption: 'C', filename: 'a.pdf', id: 'M' }, type: 'document' }
   ],
   [
+    'sticker',
+    async (messages) => messages.sendSticker({ media: { id: 'M' }, to }),
+    { sticker: { id: 'M' }, type: 'sticker' }
+  ],
+  [
+    'location',
+    async (messages) =>
+      messages.sendLocation({ address: 'A', latitude: 4.5, longitude: -74, name: 'N', to }),
+    { location: { address: 'A', latitude: '4.5', longitude: '-74', name: 'N' }, type: 'location' }
+  ],
+  [
+    'reaction',
+    async (messages) => messages.sendReaction({ emoji: '👍', messageId: 'wamid.0', to }),
+    { reaction: { emoji: '👍', message_id: 'wamid.0' }, type: 'reaction' }
+  ],
+  [
+    'reaction removal',
+    async (messages) => messages.removeReaction({ messageId: 'wamid.0', to }),
+    { reaction: { emoji: '', message_id: 'wamid.0' }, type: 'reaction' }
+  ],
+  [
     'contacts',
     async (messages) =>
       messages.sendContacts({ contacts: [{ name: { formatted_name: 'N' } }], to }),
@@ -134,6 +155,235 @@ const cases: [name: string, send: Send, payload: object][] = [
         },
         body: { text: 'Hi' },
         type: 'flow'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'carousel with URLs',
+    async (messages) =>
+      messages.sendCarousel({
+        cards: [
+          {
+            buttonText: 'Buy',
+            media: { link: 'https://example.com/i', type: 'image' },
+            text: 'One',
+            url: 'https://example.com/1'
+          },
+          {
+            buttonText: 'Buy',
+            media: { link: 'https://example.com/v', type: 'video' },
+            url: 'https://example.com/2'
+          }
+        ],
+        text: 'Hi',
+        to
+      }),
+    {
+      interactive: {
+        action: {
+          cards: [
+            {
+              action: {
+                name: 'cta_url',
+                parameters: { display_text: 'Buy', url: 'https://example.com/1' }
+              },
+              body: { text: 'One' },
+              card_index: 0,
+              header: { image: { link: 'https://example.com/i' }, type: 'image' },
+              type: 'cta_url'
+            },
+            {
+              action: {
+                name: 'cta_url',
+                parameters: { display_text: 'Buy', url: 'https://example.com/2' }
+              },
+              card_index: 1,
+              header: { type: 'video', video: { link: 'https://example.com/v' } },
+              type: 'cta_url'
+            }
+          ]
+        },
+        body: { text: 'Hi' },
+        type: 'carousel'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'carousel with quick replies',
+    async (messages) =>
+      messages.sendCarousel({
+        cards: [
+          {
+            buttons: [{ id: '1', title: 'One' }],
+            media: { link: 'https://example.com/i', type: 'image' }
+          }
+        ],
+        text: 'Hi',
+        to
+      }),
+    {
+      interactive: {
+        action: {
+          cards: [
+            {
+              action: {
+                buttons: [{ quick_reply: { id: '1', title: 'One' }, type: 'quick_reply' }]
+              },
+              card_index: 0,
+              header: { image: { link: 'https://example.com/i' }, type: 'image' },
+              type: 'cta_url'
+            }
+          ]
+        },
+        body: { text: 'Hi' },
+        type: 'carousel'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'product carousel',
+    async (messages) =>
+      messages.sendProductCarousel({
+        catalogId: 'C',
+        productRetailerIds: ['A', 'B'],
+        text: 'Hi',
+        to
+      }),
+    {
+      interactive: {
+        action: {
+          cards: [
+            {
+              action: { catalog_id: 'C', product_retailer_id: 'A' },
+              card_index: 0,
+              type: 'product'
+            },
+            {
+              action: { catalog_id: 'C', product_retailer_id: 'B' },
+              card_index: 1,
+              type: 'product'
+            }
+          ]
+        },
+        body: { text: 'Hi' },
+        type: 'carousel'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'product',
+    async (messages) => messages.sendProduct({ catalogId: 'C', productRetailerId: 'A', to }),
+    {
+      interactive: { action: { catalog_id: 'C', product_retailer_id: 'A' }, type: 'product' },
+      type: 'interactive'
+    }
+  ],
+  [
+    'product list',
+    async (messages) =>
+      messages.sendProductList({
+        catalogId: 'C',
+        footer: 'F',
+        header: 'H',
+        sections: [{ productRetailerIds: ['A', 'B'], title: 'S' }],
+        text: 'Hi',
+        to
+      }),
+    {
+      interactive: {
+        action: {
+          catalog_id: 'C',
+          sections: [
+            {
+              product_items: [{ product_retailer_id: 'A' }, { product_retailer_id: 'B' }],
+              title: 'S'
+            }
+          ]
+        },
+        body: { text: 'Hi' },
+        footer: { text: 'F' },
+        header: { text: 'H', type: 'text' },
+        type: 'product_list'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'catalog',
+    async (messages) => messages.sendCatalog({ text: 'Hi', to }),
+    {
+      interactive: {
+        action: { name: 'catalog_message' },
+        body: { text: 'Hi' },
+        type: 'catalog_message'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'catalog with a thumbnail',
+    async (messages) => messages.sendCatalog({ text: 'Hi', thumbnailProductRetailerId: 'A', to }),
+    {
+      interactive: {
+        action: { name: 'catalog_message', parameters: { thumbnail_product_retailer_id: 'A' } },
+        body: { text: 'Hi' },
+        type: 'catalog_message'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'location request',
+    async (messages) => messages.requestLocation({ text: 'Hi', to }),
+    {
+      interactive: {
+        action: { name: 'send_location' },
+        body: { text: 'Hi' },
+        type: 'location_request_message'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'contact information request',
+    async (messages) => messages.requestContactInfo({ text: 'Hi', to }),
+    {
+      interactive: {
+        action: { name: 'request_contact_info' },
+        body: { text: 'Hi' },
+        type: 'request_contact_info'
+      },
+      type: 'interactive'
+    }
+  ],
+  [
+    'address request',
+    async (messages) =>
+      messages.requestAddress({
+        country: 'IN',
+        savedAddresses: [{ id: '1', value: { city: 'Mumbai' } }],
+        text: 'Hi',
+        to,
+        validationErrors: { in_pin_code: 'Not found' },
+        values: { in_pin_code: '666666' }
+      }),
+    {
+      interactive: {
+        action: {
+          name: 'address_message',
+          parameters: {
+            country: 'IN',
+            saved_addresses: [{ id: '1', value: { city: 'Mumbai' } }],
+            validation_errors: { in_pin_code: 'Not found' },
+            values: { in_pin_code: '666666' }
+          }
+        },
+        body: { text: 'Hi' },
+        type: 'address_message'
       },
       type: 'interactive'
     }

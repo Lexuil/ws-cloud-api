@@ -3,6 +3,8 @@ import { err, ok } from 'neverthrow'
 import type { SchemaName } from '@/core/config'
 import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
 import type {
+  Address,
+  CarouselCardPayload,
   ContactCard,
   InteractiveHeader,
   InteractivePayload,
@@ -12,6 +14,7 @@ import type {
   MessagePayload,
   MessageRequest,
   MessageTarget,
+  Recipient,
   ReplyButton,
   SentMessage,
   TemplateMessageComponent,
@@ -52,6 +55,25 @@ type SendFileInput = MessageTarget & {
   caption?: string
   filename?: string
 }
+
+/** The file must be WebP: up to 100 KB, or 500 KB when it is animated. */
+type SendStickerInput = MessageTarget & { media: MediaSource }
+
+type SendLocationInput = MessageTarget & {
+  /** In decimal degrees. */
+  latitude: number
+  /** In decimal degrees. */
+  longitude: number
+  name?: string
+  address?: string
+}
+
+type RemoveReactionInput = Recipient & {
+  /** ID of the message of the user. */
+  messageId: string
+}
+
+type SendReactionInput = RemoveReactionInput & { emoji: string }
 
 type SendContactsInput = MessageTarget & { contacts: ContactCard[] }
 
@@ -96,6 +118,86 @@ type SendFlowInput = MessageTarget &
     | { action: 'data_exchange'; screen?: never; data?: never }
   )
 
+interface CarouselCardBase {
+  /** Public URL of an image or a video. */
+  media: { type: 'image' | 'video'; link: string }
+  /** Up to 160 characters and 2 line breaks. */
+  text?: string
+}
+
+interface CarouselUrlCard extends CarouselCardBase {
+  /** Up to 20 characters. */
+  buttonText: string
+  url: string
+  buttons?: never
+}
+
+interface CarouselReplyCard extends CarouselCardBase {
+  /** All the cards must have the same number of buttons. */
+  buttons: ReplyButton[]
+  buttonText?: never
+  url?: never
+}
+
+type SendCarouselInput = MessageTarget & {
+  text: string
+  /** Between 2 and 10, all with the same kind of button. */
+  cards: CarouselUrlCard[] | CarouselReplyCard[]
+}
+
+type SendProductCarouselInput = MessageTarget & {
+  text: string
+  catalogId: string
+  /** Your identifiers of the products in the catalog, between 2 and 10. */
+  productRetailerIds: string[]
+}
+
+type SendProductInput = MessageTarget & {
+  catalogId: string
+  /** Your identifier of the product in the catalog. */
+  productRetailerId: string
+  text?: string
+  footer?: string
+}
+
+type SendProductListInput = MessageTarget & {
+  header: string
+  text: string
+  catalogId: string
+  /** Up to 30 products in total. */
+  sections: {
+    /** Up to 24 characters. */
+    title: string
+    productRetailerIds: string[]
+  }[]
+  footer?: string
+}
+
+type SendCatalogInput = MessageTarget & {
+  text: string
+  /** The product whose image is shown. By default, the first one in the catalog. */
+  thumbnailProductRetailerId?: string
+  footer?: string
+}
+
+type RequestLocationInput = MessageTarget & { text: string }
+
+type RequestContactInfoInput = MessageTarget & { text: string }
+
+type RequestAddressInput = MessageTarget & {
+  text: string
+  /** Country code of the user. Meta only supports `IN`. */
+  country: string
+  /** Initial values of the form. */
+  values?: Address
+  /** Addresses that the user can choose instead of writing one. */
+  savedAddresses?: { id: string; value: Address }[]
+  /** Errors in `values`, to ask for the address again. */
+  validationErrors?: Partial<Record<keyof Address, string>>
+  header?: InteractiveHeader
+  footer?: string
+}
+
 type SendTemplateInput = MessageTarget & {
   name: string
   /** Such as `es` or `en_US`. */
@@ -117,6 +219,26 @@ function toTextObject(text: string | undefined): { text: string } | undefined {
 
 function toTextHeader(text: string | undefined): TextHeader | undefined {
   return text === undefined ? undefined : { text, type: 'text' }
+}
+
+function toCarouselCard(
+  { media, text, ...card }: CarouselUrlCard | CarouselReplyCard,
+  index: number
+): CarouselCardPayload {
+  return {
+    action:
+      card.buttons === undefined
+        ? { name: 'cta_url', parameters: { display_text: card.buttonText, url: card.url } }
+        : { buttons: card.buttons.map((reply) => ({ quick_reply: reply, type: 'quick_reply' })) },
+    body: toTextObject(text),
+    card_index: index,
+    header:
+      media.type === 'image'
+        ? { image: { link: media.link }, type: 'image' }
+        : { type: 'video', video: { link: media.link } },
+    // Meta uses this type for the cards with quick replies too.
+    type: 'cta_url'
+  }
 }
 
 function toRequest(target: MessageTarget, payload: MessagePayload): MessageRequest {
@@ -275,6 +397,56 @@ class MessagesResource {
     return this.send(input, toFilePayload(input, uploaded.value.mediaId), options)
   }
 
+  /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/sticker-messages */
+  async sendSticker(input: SendStickerInput, options?: RequestOptions): AsyncResult<SentMessage> {
+    return this.send(input, { sticker: input.media, type: 'sticker' }, options)
+  }
+
+  /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/location-messages */
+  async sendLocation(input: SendLocationInput, options?: RequestOptions): AsyncResult<SentMessage> {
+    return this.send(
+      input,
+      {
+        location: {
+          address: input.address,
+          latitude: String(input.latitude),
+          longitude: String(input.longitude),
+          name: input.name
+        },
+        type: 'location'
+      },
+      options
+    )
+  }
+
+  /**
+   * Reacts to a message of the user from the last 30 days. Webhooks only report it as `sent`.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/reaction-messages
+   */
+  async sendReaction(
+    { messageId, emoji, ...target }: SendReactionInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.send(
+      target,
+      { reaction: { emoji, message_id: messageId }, type: 'reaction' },
+      options
+    )
+  }
+
+  /**
+   * Removes your reaction to a message.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/reaction-messages
+   */
+  async removeReaction(
+    input: RemoveReactionInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendReaction({ ...input, emoji: '' }, options)
+  }
+
   /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/contacts-messages */
   async sendContacts(input: SendContactsInput, options?: RequestOptions): AsyncResult<SentMessage> {
     return this.send(input, { contacts: input.contacts, type: 'contacts' }, options)
@@ -350,6 +522,182 @@ class MessagesResource {
         footer: toTextObject(input.footer),
         header: input.header,
         type: 'flow'
+      },
+      options
+    )
+  }
+
+  /**
+   * Sends cards with an image or a video, and either a URL button or quick replies.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-media-carousel-messages
+   */
+  async sendCarousel(input: SendCarouselInput, options?: RequestOptions): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: { cards: input.cards.map((card, index) => toCarouselCard(card, index)) },
+        body: { text: input.text },
+        type: 'carousel'
+      },
+      options
+    )
+  }
+
+  /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/catalogs/interactive-product-carousel-messages */
+  async sendProductCarousel(
+    input: SendProductCarouselInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: {
+          cards: input.productRetailerIds.map((id, index) => ({
+            action: { catalog_id: input.catalogId, product_retailer_id: id },
+            card_index: index,
+            type: 'product'
+          }))
+        },
+        body: { text: input.text },
+        type: 'carousel'
+      },
+      options
+    )
+  }
+
+  /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/catalogs/single-product-messages */
+  async sendProduct(input: SendProductInput, options?: RequestOptions): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: { catalog_id: input.catalogId, product_retailer_id: input.productRetailerId },
+        body: toTextObject(input.text),
+        footer: toTextObject(input.footer),
+        type: 'product'
+      },
+      options
+    )
+  }
+
+  /**
+   * Sends products grouped in sections. Meta leaves out the ones that are not in the catalog.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/catalogs/multi-product-messages
+   */
+  async sendProductList(
+    input: SendProductListInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: {
+          catalog_id: input.catalogId,
+          sections: input.sections.map(({ title, productRetailerIds }) => ({
+            product_items: productRetailerIds.map((id) => ({ product_retailer_id: id })),
+            title
+          }))
+        },
+        body: { text: input.text },
+        footer: toTextObject(input.footer),
+        header: { text: input.header, type: 'text' },
+        type: 'product_list'
+      },
+      options
+    )
+  }
+
+  /**
+   * Sends a button that opens the catalog connected to your account.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/catalogs/catalog-messages
+   */
+  async sendCatalog(input: SendCatalogInput, options?: RequestOptions): AsyncResult<SentMessage> {
+    const thumbnail = input.thumbnailProductRetailerId
+    return this.sendInteractive(
+      input,
+      {
+        action: {
+          name: 'catalog_message',
+          parameters:
+            thumbnail === undefined ? undefined : { thumbnail_product_retailer_id: thumbnail }
+        },
+        body: { text: input.text },
+        footer: toTextObject(input.footer),
+        type: 'catalog_message'
+      },
+      options
+    )
+  }
+
+  /**
+   * Asks for the location of the user. The answer is a message with `location` content.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/location-request-messages
+   */
+  async requestLocation(
+    input: RequestLocationInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: { name: 'send_location' },
+        body: { text: input.text },
+        type: 'location_request_message'
+      },
+      options
+    )
+  }
+
+  /**
+   * Asks for the phone number of the user, which webhooks can omit. The answer is a message with
+   * `contacts` content and the `contact_request` origin.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids#requesting-phone-numbers-from-users
+   */
+  async requestContactInfo(
+    input: RequestContactInfoInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: { name: 'request_contact_info' },
+        body: { text: input.text },
+        type: 'request_contact_info'
+      },
+      options
+    )
+  }
+
+  /**
+   * Asks for a shipping address. Only for businesses in India and their users in India. The answer
+   * is a message with `addressReply` content.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/address-messages
+   */
+  async requestAddress(
+    input: RequestAddressInput,
+    options?: RequestOptions
+  ): AsyncResult<SentMessage> {
+    return this.sendInteractive(
+      input,
+      {
+        action: {
+          name: 'address_message',
+          parameters: {
+            country: input.country,
+            saved_addresses: input.savedAddresses,
+            validation_errors: input.validationErrors,
+            values: input.values
+          }
+        },
+        body: { text: input.text },
+        footer: toTextObject(input.footer),
+        header: input.header,
+        type: 'address_message'
       },
       options
     )
@@ -452,9 +800,17 @@ class MessagesResource {
 
 export { MessagesResource }
 export type {
+  CarouselReplyCard,
+  CarouselUrlCard,
+  RemoveReactionInput,
+  RequestAddressInput,
+  RequestContactInfoInput,
+  RequestLocationInput,
   SendAudioInput,
   SendAuthTemplateInput,
   SendButtonsInput,
+  SendCarouselInput,
+  SendCatalogInput,
   SendContactsInput,
   SendCtaUrlInput,
   SendDocumentInput,
@@ -462,6 +818,12 @@ export type {
   SendFlowInput,
   SendImageInput,
   SendListInput,
+  SendLocationInput,
+  SendProductCarouselInput,
+  SendProductInput,
+  SendProductListInput,
+  SendReactionInput,
+  SendStickerInput,
   SendTemplateInput,
   SendTextInput,
   SendVideoInput

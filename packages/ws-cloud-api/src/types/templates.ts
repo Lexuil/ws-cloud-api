@@ -34,6 +34,8 @@ type TemplateHeader = { type: 'HEADER' } & (
       example?: { header_handle: string[] }
     }
   | { format: 'LOCATION' }
+  /** The product is chosen when the template is sent. */
+  | { format: 'PRODUCT' }
 )
 
 interface TemplateBody {
@@ -60,6 +62,9 @@ type TemplateButton =
   | { type: 'VOICE_CALL'; text: string }
   | { type: 'CATALOG'; text: string }
   | { type: 'MPM'; text: string }
+  | { type: 'SPM'; text: string }
+  /** Asks for the phone number of the user. Meta writes the text of the button. */
+  | { type: 'REQUEST_CONTACT_INFO'; text?: string }
   | { type: 'COPY_CODE'; example: string | string[] }
   | {
       type: 'FLOW'
