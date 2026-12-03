@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Braces, Fingerprint, Phone } from 'lucide-vue-next'
+import { Braces, Building2, Fingerprint, Phone } from 'lucide-vue-next'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -33,6 +33,21 @@ const config = useConfigStore()
         </div>
         <div class="grid w-full max-w-sm items-center gap-1.5">
           <Label
+            for="businessAccountId"
+            class="flex items-center"
+          >
+            <Building2 class="inline w-4 h-4 mr-2" /> Business account ID
+          </Label>
+          <Input
+            id="businessAccountId"
+            v-model="config.businessAccountId"
+            name="businessAccountId"
+            type="text"
+          />
+          <p class="text-xs text-muted-foreground">Only for templates, Flows and webhooks.</p>
+        </div>
+        <div class="grid w-full max-w-sm items-center gap-1.5">
+          <Label
             for="token"
             class="flex items-center"
           >
@@ -42,7 +57,8 @@ const config = useConfigStore()
             id="token"
             v-model="config.token"
             name="token"
-            type="text"
+            type="password"
+            autocomplete="off"
           />
         </div>
         <div class="grid w-full max-w-sm items-center gap-1.5">
