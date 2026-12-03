@@ -23,6 +23,8 @@ Set the public one in each phone number that sends the Flow:
 await whatsapp.flows.setPublicKey(publicKey)
 ```
 
+`flows.getPublicKey()` returns the current key of the phone number and its `signatureStatus`. It fails with `INVALID_RESPONSE` when the number has no key.
+
 Then set the URL of the endpoint in the Flow, with `endpointUri` in `flows.create` or `flows.update`.
 
 ## Answer the requests

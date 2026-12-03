@@ -62,4 +62,4 @@ await whatsapp.messages.sendTemplate({ to: '573001234567', name: 'hello_world', 
 
 - [Configure the client](./config)
 - [Receive messages with webhooks](./webhooks/setup)
-- Try it without writing code in the [playground](https://ws-cloud-api-playgorund.lexuil.com)
+- Try every method in the [playground](https://ws-cloud-api-playgorund.lexuil.com). Its simulator needs no account, and it shows the code, the request, the response and the webhooks of each operation
