@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "codebase-design": {
+      "commit": "1f8d61cb8488f474a657391d7d7bdb78a36642d7",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "github-actions-hardening": {
+      "commit": "248b8a4c2574212218cf6b219c9d8c6eca1eefca",
+      "computedHash": "ce7df8e90622480a41ffae4a81c78dbf4de3a6965cc21a91693efdf15fb3284c",
+      "skillPath": "skills/github-actions-hardening/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "tsdown": {
+      "commit": "c33cc586f6c1ed1cbadec33c9f51b159247ad846",
+      "computedHash": "3769fa26a4bd662c24f8fdee8f09eda13b53ed046392f0fc50dbb5d2f99a08b1",
+      "skillPath": "skills/tsdown/SKILL.md",
+      "source": "rolldown/tsdown",
+      "sourceType": "github"
+    },
+    "vitepress": {
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990",
+      "computedHash": "2a3929e4623d827a084c90d33d1ce32a6a8467e97fe39236207a32f78313a2c2",
+      "skillPath": "skills/vitepress/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
