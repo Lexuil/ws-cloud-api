@@ -17,7 +17,7 @@
   "type": "module",
   "scripts": {
     "check": "vp check",
-    "test": "vp run --filter ws-cloud-api test",
+    "test": "vp run --filter ws-cloud-api --filter playground test",
     "build": "vp run --filter ws-cloud-api build",
     "typecheck": "vp run -r typecheck",
     "dev:docs": "vp run --filter docs dev",

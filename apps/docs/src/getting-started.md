@@ -1,127 +1,70 @@
 ---
-outline: deep
+description: Install ws-cloud-api, send the first message and understand the 24-hour window
 ---
 
-# Getting Started
+# Getting started
+
+`ws-cloud-api` is a typed client for the [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp). It requires Node.js 22 or later. The client also works in browsers, Bun and other runtimes with `fetch`.
 
 ## Install
+
+Version 1.0 is in beta, so install it with the `beta` tag:
 
 ::: code-group
 
 ```sh [npm]
-$ npm install ws-cloud-api
+npm install ws-cloud-api@beta
 ```
 
 ```sh [pnpm]
-$ pnpm add ws-cloud-api
+pnpm add ws-cloud-api@beta
 ```
 
 ```sh [yarn]
-$ yarn add ws-cloud-api
+yarn add ws-cloud-api@beta
 ```
 
 ```sh [bun]
-$ bun add ws-cloud-api
+bun add ws-cloud-api@beta
 ```
 
 :::
 
-## Set up environment variables
+If you use `0.19.0-beta`, read the [migration guide](./migration).
 
-```sh [.env]
-WS_PHONE_NUMBER_ID=123456789012345
-WS_TOKEN=EAAJZ...nRZCQZB
-```
+## Send a message
 
-See [Configuration](./config) for the full list.
-
-## Send a text message
-
-`WsApi` methods return a `Result<T, E>` from `neverthrow`. Always handle both branches.
+You need an access token and a phone number ID. Both are in the [Meta App Dashboard](https://developers.facebook.com/apps), in **WhatsApp > API Setup**.
 
 ```ts
-import { WsApi } from 'ws-cloud-api'
+import { WhatsAppClient } from 'ws-cloud-api'
 
-const ws = new WsApi()
+const whatsapp = new WhatsAppClient({ token: 'ACCESS_TOKEN', phoneNumberId: 'PHONE_NUMBER_ID' })
 
-const result = await ws.sendText({ to: '573123456789', message: 'This is a test message' })
-
-result.match(
-  (response) => console.log('Message sent:', response.messages[0].id),
-  (error) => console.error('Failed to send:', error.code, error.data)
-)
-```
-
-The `error.code` is one of a small union per method — see the individual API pages.
-
-## Send a template
-
-```ts
-import { WsApi } from 'ws-cloud-api'
-
-const ws = new WsApi()
-
-const result = await ws.sendTextTemplate({
-  to: '573123456789',
-  templateName: 'hello_world',
-  language: 'en_US'
-})
+const result = await whatsapp.messages.sendText({ to: '573001234567', text: 'Hello!' })
 
 if (result.isErr()) {
-  console.error('Template send failed:', result.error.code)
+  console.error(result.error.code, result.error.message)
+} else {
+  console.log(result.value.messageId)
 }
 ```
 
-## Handle webhook events
+Methods return a [`neverthrow`](https://github.com/supermacro/neverthrow) `Result` instead of throwing. See [Errors](./errors).
 
-`handleWebhook` returns a `Result`. The success branch carries a discriminated union of event types; the error branch carries a media-fetch or `INVALID_FLOW_REPLY` error code.
+A result without an error means that Meta accepted the message, not that the user received it. [Webhooks](./webhooks/messages#statuses) tell whether it was delivered.
+
+## The 24-hour window
+
+You can send any message to a user for 24 hours after their last message. Outside that window, WhatsApp only accepts [templates](./messages/templates), which Meta approves beforehand:
 
 ```ts
-import express from 'express'
-import { WsApi } from 'ws-cloud-api'
-
-const ws = new WsApi()
-const app = express()
-
-app.use(express.json())
-
-app.post('/whatsapp-webhook', async (req, res) => {
-  const result = await ws.handleWebhook(req.body)
-
-  if (result.isErr()) {
-    console.error('Webhook processing failed:', result.error.code)
-    res.status(500).send('Internal error')
-    return
-  }
-
-  const event = result.value
-  if (event === undefined) {
-    res.status(200).send('OK')
-    return
-  }
-
-  switch (event.type) {
-    case 'message':
-      console.log(`New message from ${event.from}: ${event.message}`)
-      break
-    case 'media':
-      console.log(`New ${event.mimeType} from ${event.from}, ${event.blob.size} bytes`)
-      break
-    case 'flowReply':
-      console.log(`Flow reply from ${event.from}:`, event.data)
-      break
-    case 'reaction':
-      console.log(`${event.from} reacted with ${event.emoji}`)
-      break
-    case 'statusUpdate':
-      console.log(`Status: ${event.status} (${event.messageId})`)
-      break
-  }
-
-  res.status(200).send('OK')
-})
-
-app.listen(3000)
+await whatsapp.messages.sendTemplate({ to: '573001234567', name: 'hello_world', language: 'en_US' })
 ```
 
-For the webhook verification handshake, see [Webhook Verification](./webhook/verification).
+## Next steps
+
+- [Configure the client](./config)
+- [Receive messages with webhooks](./webhooks/setup)
+- [Teach the library to your coding agent](./agents)
+- Try every method in the [playground](https://ws-cloud-api-playgorund.lexuil.com). Its simulator needs no account, and it shows the code, the request, the response and the webhooks of each operation
