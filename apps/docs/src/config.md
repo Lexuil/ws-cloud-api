@@ -1,54 +1,112 @@
 ---
+description: Options of WhatsAppClient, environment variables, token rotation, several phone numbers, logs and endpoints that are not covered
 outline: deep
 ---
 
 # Configuration
 
-The `ws-cloud-api` library reads configuration from environment variables, optionally overridden by a config object passed to the `WsApi` constructor.
-
-## Environment Variables
-
-| Variable             | Description                                                                                | Required |
-| -------------------- | ------------------------------------------------------------------------------------------ | -------- |
-| `WS_CA_VERSION`      | WhatsApp Cloud API version (e.g. `v24.0`). Defaults to `v24.0` if not set.                 | No       |
-| `WS_PHONE_NUMBER_ID` | The phone number ID that will send and receive messages.                                   | Yes      |
-| `WS_TOKEN`           | The access token used to authenticate API requests.                                        | Yes      |
-| `WS_BUSINESS_ID`     | Your WhatsApp Business account ID. Required for some endpoints (e.g. template management). | No       |
-
-## Programmatic Configuration
-
-You can pass a config object to the `WsApi` constructor to override or supplement the environment variables. Anything you don't pass falls back to the environment.
+## Options
 
 ```ts
-interface WsConfig {
-  apiVersion?: string // e.g. 'v24.0'
-  businessId?: string
-  phoneNumberId?: string
-  token?: string
-  logger?: Logger // optional pino-compatible logger
-}
+import { WhatsAppClient } from 'ws-cloud-api'
+
+const whatsapp = new WhatsAppClient({ token: 'ACCESS_TOKEN', phoneNumberId: 'PHONE_NUMBER_ID' })
 ```
 
-```ts
-import { WsApi } from 'ws-cloud-api'
+| Option                    | Needed for                                                               |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `token`                   | Everything. A string, or a function that returns it                      |
+| `phoneNumberId`           | Messages, media, profile, QR codes and blocked users                     |
+| `businessAccountId`       | Templates, Flows, the list of phone numbers and webhook subscriptions    |
+| `appId`                   | Uploading template examples and managing tokens                          |
+| `appSecret`               | Managing tokens. It also [signs the requests](#sign-the-requests)        |
+| `apiVersion`              | Using another Graph API version. The default is `v26.0`                  |
+| `timeoutMs`               | Changing the timeout. The default is 30 seconds, and 2 minutes for files |
+| `retry`                   | [Repeating failed requests](./errors#retries). Off by default            |
+| `schemas`                 | [Validating requests](./validation) before sending them                  |
+| `onRequest`, `onResponse` | [Logs and metrics](#logs-and-metrics)                                    |
+| `fetch`                   | Replacing the global `fetch`, for example in tests or to use a proxy     |
 
-const ws = new WsApi({
-  apiVersion: 'v24.0',
-  phoneNumberId: '987654321098765',
-  token: 'EAAJZ...nRZCQZB'
+An operation that lacks one of the IDs returns a `CONFIG_ERROR` without calling Meta.
+
+## Environment variables
+
+The constructor does not read the environment. `fromEnv` does, and the options that you pass take precedence:
+
+```ts
+const whatsapp = WhatsAppClient.fromEnv({ timeoutMs: 10_000 })
+```
+
+| Variable             | Option              |
+| -------------------- | ------------------- |
+| `WS_TOKEN`           | `token`             |
+| `WS_PHONE_NUMBER_ID` | `phoneNumberId`     |
+| `WS_BUSINESS_ID`     | `businessAccountId` |
+| `WS_APP_ID`          | `appId`             |
+| `WS_APP_SECRET`      | `appSecret`         |
+| `WS_CA_VERSION`      | `apiVersion`        |
+
+It throws when there is no token.
+
+## Rotate the token
+
+A function is called before each request, so you do not need to create the client again when the token changes:
+
+```ts
+const whatsapp = new WhatsAppClient({
+  token: async () => readTokenFromDatabase(),
+  phoneNumberId: 'PHONE_NUMBER_ID'
 })
 ```
 
-`WsConfig` is partial: only the keys you provide override the environment. The constructor throws if any required key (`phoneNumberId`, `token`) is missing from both the environment and the passed config.
+See [Tokens](./admin/tokens) to inspect and renew them.
 
-## Default instance
+## Several phone numbers
 
-For convenience, a lazy `defaultWsApi` is exported. It defers construction until the first method call, so importing the package never throws on missing env.
+`phone` returns a client with the same options for another phone number:
 
 ```ts
-import { defaultWsApi } from 'ws-cloud-api'
+const support = whatsapp.phone('OTHER_PHONE_NUMBER_ID')
 
-const result = await defaultWsApi.sendText({ to: '...', message: 'hi' })
+await support.messages.sendText({ to: '573001234567', text: 'Hello from support!' })
 ```
 
-The `defaultWsApi` is suitable for scripts and single-instance apps. Prefer `new WsApi({...})` in tests and any context where you need explicit config or to inject a mocked `HttpClient`.
+## Sign the requests
+
+With `appSecret`, requests include an [`appsecret_proof`](https://developers.facebook.com/docs/graph-api/guides/secure-requests), so a stolen token is not enough to use your account. The token must belong to the same Meta app. Never use `appSecret` in a browser.
+
+## Logs and metrics
+
+The library does not write logs. The hooks receive the method, the path, the attempt, the duration and the status. They never receive tokens, phone numbers or message contents:
+
+```ts
+const whatsapp = new WhatsAppClient({
+  token: 'ACCESS_TOKEN',
+  onResponse: ({ method, path, status, durationMs }) => {
+    console.log(method, path, status, durationMs)
+  }
+})
+```
+
+## Options of each call
+
+The last parameter of every method accepts a `signal` to cancel the request and a `timeoutMs`:
+
+```ts
+await whatsapp.messages.sendText(
+  { to: '573001234567', text: 'Hello!' },
+  { signal: AbortSignal.timeout(5000) }
+)
+```
+
+## Endpoints that are not covered
+
+`request` calls any endpoint with the same authentication, errors and retries. The type of the response is not checked at runtime:
+
+```ts
+const result = await whatsapp.request<{ verified_name: string }>({
+  method: 'GET',
+  path: '/PHONE_NUMBER_ID',
+  query: { fields: 'verified_name' }
+})
+```

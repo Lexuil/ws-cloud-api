@@ -31,6 +31,8 @@ export default defineConfig({
     rules: {
       // Message order, retries and pagination depend on sequential awaits.
       'eslint/no-await-in-loop': 'off',
+      // Names from `neverthrow`, used in tests.
+      'eslint/no-underscore-dangle': ['error', { allow: ['_unsafeUnwrap', '_unsafeUnwrapErr'] }],
       'import/no-duplicates': 'error',
       // Stylesheets and fonts are imported for their side effects.
       'import/no-unassigned-import': 'off',

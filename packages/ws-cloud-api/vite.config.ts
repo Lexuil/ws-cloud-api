@@ -5,7 +5,12 @@ export default defineConfig({
   pack: {
     attw: { level: 'error', profile: 'node16' },
     dts: true,
-    entry: ['src/index.ts'],
+    entry: {
+      arktype: 'src/schemas/arktype/index.ts',
+      'flows-endpoint': 'src/flows-endpoint/index.ts',
+      index: 'src/index.ts',
+      webhooks: 'src/webhooks/index.ts'
+    },
     exports: true,
     format: ['cjs', 'esm'],
     publint: { strict: true }

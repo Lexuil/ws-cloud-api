@@ -26,7 +26,8 @@
     "directory": "packages/ws-cloud-api"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "type": "module",
   "sideEffects": false,
@@ -38,6 +39,18 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./arktype": {
+      "import": "./dist/arktype.mjs",
+      "require": "./dist/arktype.cjs"
+    },
+    "./flows-endpoint": {
+      "import": "./dist/flows-endpoint.mjs",
+      "require": "./dist/flows-endpoint.cjs"
+    },
+    "./webhooks": {
+      "import": "./dist/webhooks.mjs",
+      "require": "./dist/webhooks.cjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -47,24 +60,34 @@
     "test": "vp test run",
     "test:watch": "vp test",
     "typecheck": "tsc --noEmit",
+    "smoke:admin": "bun run ./scripts/smoke/admin.ts",
     "smoke:media": "bun run ./scripts/smoke/media.ts",
     "smoke:messages": "bun run ./scripts/smoke/messages.ts",
-    "smoke:templates": "bun run ./scripts/smoke/templates.ts"
+    "smoke:templates": "bun run ./scripts/smoke/templates.ts",
+    "smoke:tokens": "bun run ./scripts/smoke/tokens.ts",
+    "smoke:webhook": "bun run ./scripts/smoke/webhook.ts"
   },
   "dependencies": {
-    "arktype": "3.0.1",
-    "neverthrow": "8.2.0",
-    "ofetch": "1.5.1"
+    "neverthrow": "8.2.0"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "0.18.5",
     "@types/node": "catalog:",
+    "arktype": "3.0.1",
     "bumpp": "12.3.0",
-    "pino": "10.4.0",
     "publint": "0.3.25",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "arktype": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "arktype": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.0.0"

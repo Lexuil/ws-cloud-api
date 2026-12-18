@@ -2,12 +2,13 @@
 
 Open source TypeScript client for the WhatsApp Cloud API, published to npm as `ws-cloud-api`.
 
-| Path                    | Content                                                |
-| ----------------------- | ------------------------------------------------------ |
-| `packages/ws-cloud-api` | The published library. Everything else supports it.    |
-| `apps/docs`             | VitePress documentation site                           |
-| `apps/playground`       | Vue app that uses the library **in the browser**       |
-| `.agents/skills`        | Third-party agent skills, pinned in `skills-lock.json` |
+| Path                           | Content                                                |
+| ------------------------------ | ------------------------------------------------------ |
+| `packages/ws-cloud-api`        | The published library. Everything else supports it.    |
+| `apps/docs`                    | VitePress documentation site                           |
+| `apps/playground`              | Vue app that uses the library **in the browser**       |
+| `packages/ws-cloud-api/skills` | Skill for the users of the library, published with it  |
+| `.agents/skills`               | Third-party agent skills, pinned in `skills-lock.json` |
 
 ## Commands
 
@@ -18,11 +19,11 @@ Use Bun as the package manager. Run these from the repository root:
 | `bun install`       | Install dependencies                                        |
 | `bun run check`     | Formatting, linting and type-aware rules (`--fix` to apply) |
 | `bun run typecheck` | `tsc` for the library and `vue-tsc` for the playground      |
-| `bun run test`      | Library unit tests                                          |
+| `bun run test`      | Unit tests of the library and the playground                |
 | `bun run build`     | Build the library and validate it with `publint` and `attw` |
 | `bun run ready`     | Everything above plus the docs and playground builds        |
 
-The smoke scripts and the playground resolve `ws-cloud-api` from `dist`, so build the library before running `check` or `typecheck` on a fresh clone.
+The smoke scripts and the playground resolve `ws-cloud-api` from `dist`, so build the library before running `check`, `typecheck` or `test` on a fresh clone.
 
 `bun run ready` must pass before a change is considered done.
 
@@ -61,6 +62,8 @@ Code, comments, docs, commit messages, issues and PRs are written in English, ev
 - Pin exact versions, and share repeated ones through the `catalog` in the root `package.json`.
 - `vite-plus` and the `vite` alias move together. Follow `node_modules/vite-plus/docs/guide/upgrade-project.md`.
 - TypeScript stays on 6.x until `vue-tsc` and the Vue compiler support 7.x.
+- Add every new library method to `apps/playground/src/operations`. A test fails if one is missing.
+- Update the docs and `packages/ws-cloud-api/skills` when the public API changes. Every page of the docs needs a `description` and a place in the sidebar, because `llms.txt` is made from them.
 - Record user-facing changes in `CHANGELOG.md` under `Unreleased`, and mark breaking ones.
 - Read a skill completely before adding or updating it.
 
