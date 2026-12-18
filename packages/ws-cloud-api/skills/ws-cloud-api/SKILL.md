@@ -45,7 +45,7 @@ if (result.isErr()) {
 
 - `new WhatsAppClient({ token, phoneNumberId })` does not read the environment. `token` can be a function, to rotate it.
 - `whatsapp.phone(id)` returns a client for another phone number.
-- The resources are `messages`, `media`, `templates`, `uploads`, `flows`, `phoneNumbers`, `profile`, `blockedUsers`, `qrCodes`, `webhooks` and `tokens`. `whatsapp.request()` calls the endpoints that they do not cover.
+- The resources are `messages`, `media`, `templates`, `uploads`, `flows`, `account`, `phoneNumbers`, `profile`, `blockedUsers`, `qrCodes`, `webhooks` and `tokens`. `whatsapp.request()` calls the endpoints that they do not cover.
 
 ## Errors
 
@@ -153,10 +153,11 @@ Read the page of the area before writing its code. If they are not available, us
 | Contents of the messages and statuses                    | https://ws-cloud-api.lexuil.com/webhooks/messages.md      |
 | Events about templates, numbers and the account          | https://ws-cloud-api.lexuil.com/webhooks/account.md       |
 | Choose the URL of the webhooks                           | https://ws-cloud-api.lexuil.com/webhooks/subscriptions.md |
-| Create, edit and delete templates                        | https://ws-cloud-api.lexuil.com/templates/manage.md       |
+| Create, edit and delete templates, and the library       | https://ws-cloud-api.lexuil.com/templates/manage.md       |
 | Create and publish Flows                                 | https://ws-cloud-api.lexuil.com/flows/manage.md           |
 | Server of a Flow that exchanges data                     | https://ws-cloud-api.lexuil.com/flows/endpoint.md         |
-| Register and configure phone numbers                     | https://ws-cloud-api.lexuil.com/admin/phone-numbers.md    |
+| Details, health and costs of the account                 | https://ws-cloud-api.lexuil.com/admin/account.md          |
+| Register and configure phone numbers, prompts, commands  | https://ws-cloud-api.lexuil.com/admin/phone-numbers.md    |
 | Profile, QR codes and blocked users                      | https://ws-cloud-api.lexuil.com/admin/profile.md          |
 | Inspect and renew tokens                                 | https://ws-cloud-api.lexuil.com/admin/tokens.md           |
 | Replace `WsApi`                                          | https://ws-cloud-api.lexuil.com/migration.md              |

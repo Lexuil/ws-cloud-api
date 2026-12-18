@@ -83,6 +83,24 @@ const isUserId = computed(() => allowsUserId.value && target.isUserId)
       </div>
     </details>
 
+    <details
+      v-if="operation.target !== 'user'"
+      :open="target.callbackData !== ''"
+    >
+      <summary class="text-muted hover:text-ink">Your own data</summary>
+      <input
+        v-model.trim="target.callbackData"
+        aria-label="Data that comes back in the status webhooks"
+        class="control control-mono mt-2"
+        placeholder="order-42"
+        maxlength="512"
+        autocomplete="off"
+      />
+      <p class="mt-1 text-[13px] text-muted">
+        It comes back in the status webhooks of the message. Do not put personal data in it.
+      </p>
+    </details>
+
     <LookupDialog
       v-if="isChoosing"
       kind="receivedMessages"

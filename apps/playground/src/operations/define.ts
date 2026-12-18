@@ -104,7 +104,7 @@ type Examples<Input> = Record<string, Input>
 /** The input of a message without its target, which has its own form. */
 type MessageInput<M extends Method<'messages'>> = Arguments<'messages', M>[0] extends infer Input
   ? Input extends unknown
-    ? Omit<Input, 'to' | 'recipient' | 'replyTo'>
+    ? Omit<Input, 'to' | 'recipient' | 'replyTo' | 'callbackData'>
     : never
   : never
 

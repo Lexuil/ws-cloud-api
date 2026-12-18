@@ -50,7 +50,12 @@ function createMessageWebhook(
   })
 }
 
-function createStatusWebhook(messageId: string, status: string, errors?: Data[]): Data {
+function createStatusWebhook(
+  messageId: string,
+  status: string,
+  errors?: Data[],
+  callbackData?: string
+): Data {
   return wrap({
     field: 'messages',
     value: {
@@ -60,6 +65,7 @@ function createStatusWebhook(messageId: string, status: string, errors?: Data[])
       statuses: [
         {
           ...(errors === undefined ? {} : { errors }),
+          ...(callbackData === undefined ? {} : { biz_opaque_callback_data: callbackData }),
           id: messageId,
           recipient_id: USER_PHONE,
           recipient_user_id: USER_ID,

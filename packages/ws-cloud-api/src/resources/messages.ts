@@ -247,6 +247,7 @@ function toRequest(target: MessageTarget, payload: MessagePayload): MessageReque
     recipient_type: 'individual',
     ...(target.to === undefined ? { recipient: target.recipient } : { to: target.to }),
     ...(target.replyTo === undefined ? {} : { context: { message_id: target.replyTo } }),
+    ...(target.callbackData === undefined ? {} : { biz_opaque_callback_data: target.callbackData }),
     ...payload
   }
 }

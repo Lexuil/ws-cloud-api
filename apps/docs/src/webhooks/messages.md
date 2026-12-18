@@ -92,6 +92,7 @@ if (event.type === 'status' && event.status === 'failed') {
 - The events can arrive out of order: do not replace `read` with `delivered`.
 - `errors` have the same categories as [the ones of the requests](../errors#errors-from-meta).
 - `pricing` tells whether the message is billable, and its category.
+- `callbackData` is the one that you sent with [the message](../messages/#your-own-data).
 
 ## Marketing preferences
 

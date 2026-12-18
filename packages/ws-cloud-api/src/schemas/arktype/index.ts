@@ -27,6 +27,7 @@ function coordinate(limit: number) {
 
 // Not a union: its issues would mention the recipient in every problem of the message.
 const request = type({
+  'biz_opaque_callback_data?': 'string <= 512 | undefined',
   'context?': { message_id: nonEmpty },
   messaging_product: "'whatsapp'",
   'recipient?': '/^[A-Z]{2}\\.(ENT\\.)?[A-Za-z0-9]{1,128}$/ | undefined',
@@ -333,6 +334,22 @@ const schemas = {
     type: "'text'"
   }),
   'messages.video': request.and({ type: "'video'", video: mediaWithCaption }),
+  'phoneNumbers.updateAutomation': type({
+    'commands?': type({
+      command_description: '0 < string <= 256',
+      command_name: '0 < string <= 32'
+    })
+      .array()
+      .atMostLength(30)
+      .narrow(
+        (commands, context) =>
+          new Set(commands.map(({ command_name }) => command_name)).size === commands.length ||
+          context.mustBe('a list of commands with unique names')
+      )
+      .or('undefined'),
+    'enable_welcome_message?': 'boolean | undefined',
+    'prompts?': type('0 < string <= 80').array().atMostLength(4).or('undefined')
+  }),
   'profile.update': type({
     'about?': 'string | undefined',
     'address?': 'string <= 256 | undefined',
@@ -352,6 +369,14 @@ const schemas = {
     category: "'AUTHENTICATION' | 'MARKETING' | 'UTILITY'",
     components: 'object[] > 0',
     language: nonEmpty,
+    name: '/^[a-z0-9_]{1,512}$/'
+  }),
+  'templates.createFromLibrary': type({
+    category: "'AUTHENTICATION' | 'MARKETING' | 'UTILITY'",
+    language: nonEmpty,
+    'library_template_body_inputs?': 'object | undefined',
+    'library_template_button_inputs?': type({ type: nonEmpty }).array().or('undefined'),
+    library_template_name: nonEmpty,
     name: '/^[a-z0-9_]{1,512}$/'
   }),
   'templates.edit': type({

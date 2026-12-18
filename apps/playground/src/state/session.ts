@@ -89,7 +89,13 @@ const input = computed({
 })
 
 /** Shared by all the messages. */
-const target = reactive({ isUserId: false, phone: USER_PHONE, replyTo: '', userId: USER_ID })
+const target = reactive({
+  callbackData: '',
+  isUserId: false,
+  phone: USER_PHONE,
+  replyTo: '',
+  userId: USER_ID
+})
 
 const failure = ref<Failure>('none')
 const activities = shallowReactive<Activity[]>([])
@@ -160,7 +166,8 @@ function getTarget({ target: kind }: Operation): Data {
   }
   return {
     ...(target.isUserId && kind !== 'phone' ? { recipient: target.userId } : { to: target.phone }),
-    ...(kind !== 'user' && target.replyTo !== '' ? { replyTo: target.replyTo } : {})
+    ...(kind !== 'user' && target.replyTo !== '' ? { replyTo: target.replyTo } : {}),
+    ...(kind !== 'user' && target.callbackData !== '' ? { callbackData: target.callbackData } : {})
   }
 }
 
@@ -480,6 +487,7 @@ watch(
     clearActivity()
     // The placeholders are not real people, and a real person must not be in the simulator.
     Object.assign(target, {
+      callbackData: '',
       phone: isLive ? '' : USER_PHONE,
       replyTo: '',
       userId: isLive ? '' : USER_ID

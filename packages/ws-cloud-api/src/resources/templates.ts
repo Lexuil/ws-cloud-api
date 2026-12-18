@@ -1,18 +1,21 @@
 import { err, ok } from 'neverthrow'
 
 import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
-import type { Cursors } from '@/core/pagination'
+import type { Cursors, PageInput } from '@/core/pagination'
 import type {
   CreatedTemplate,
+  CreateLibraryTemplateRequest,
+  LibraryTemplate,
   CreateTemplateRequest,
   EditTemplateRequest,
   Template,
+  TemplateCategory,
   TemplateField,
   TemplateStatus
 } from '@/types/templates'
 
 import { asDate, asNumber, asRecords, asString } from '@/core/guards'
-import { collectPages, parseCursors } from '@/core/pagination'
+import { collectPages, parseCursors, parsePage } from '@/core/pagination'
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const LIST_ALL_PAGE_SIZE = 100
@@ -26,6 +29,11 @@ interface ListAllTemplatesInput<
   Field extends TemplateField = TemplateField
 > extends TemplateFieldsInput<Field> {
   status?: TemplateStatus
+  /** Meta does not document whether it matches the whole name or a part of it. */
+  name?: string
+  category?: TemplateCategory
+  /** Such as `es` or `en_US`. */
+  language?: string
   /** Templates per page. */
   limit?: number
 }
@@ -41,6 +49,26 @@ interface ListTemplatesInput<
 interface TemplatePage<T> extends Cursors {
   templates: T[]
 }
+
+interface SearchLibraryInput extends PageInput {
+  /** Text in the name, header, body or footer. */
+  search?: string
+  topic?: 'ACCOUNT_UPDATE' | 'CUSTOMER_FEEDBACK' | 'ORDER_MANAGEMENT' | 'PAYMENTS' | OtherString
+  /** Such as `DELIVERY_UPDATE` or `PAYMENT_CONFIRMATION`. */
+  usecase?: string
+  industry?: 'E_COMMERCE' | 'FINANCIAL_SERVICES' | OtherString
+  /** Such as `en_US`. */
+  language?: string
+  /** The exact name, such as `delivery_update_1`. */
+  name?: string
+}
+
+interface LibraryPage extends Cursors {
+  templates: LibraryTemplate[]
+}
+
+/** Allows values that Meta can add, and keeps the autocomplete of the known ones. */
+type OtherString = string & NonNullable<unknown>
 
 /** The whole template, or only the requested fields. */
 type SelectedTemplate<Field extends TemplateField> = [Field] extends [never]
@@ -132,8 +160,11 @@ class TemplatesResource {
       query: {
         after: input.after,
         before: input.before,
+        category: input.category,
         fields: input.fields?.join(','),
+        language: input.language,
         limit: input.limit,
+        name: input.name,
         status: input.status?.toLowerCase()
       }
     })
@@ -179,32 +210,59 @@ class TemplatesResource {
     template: CreateTemplateRequest,
     options: RequestOptions = {}
   ): AsyncResult<CreatedTemplate> {
-    const businessAccountId = this.http.businessAccountId
-    if (businessAccountId.isErr()) {
-      return err(businessAccountId.error)
-    }
-
     const valid = await this.http.validate('templates.create', template)
     if (valid.isErr()) {
       return err(valid.error)
     }
+    return this.post(template, options)
+  }
 
-    const result = await this.http.json<CreatedTemplate>({
+  /**
+   * Searches the templates that Meta wrote. Create one with `createFromLibrary`.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-library
+   */
+  async searchLibrary(
+    input: SearchLibraryInput = {},
+    options: RequestOptions = {}
+  ): AsyncResult<LibraryPage> {
+    const result = await this.http.json<{ data?: LibraryTemplate[]; paging?: unknown }>({
       ...options,
-      body: template,
-      method: 'POST',
-      path: `/${businessAccountId.value}/message_templates`
+      method: 'GET',
+      // Meta's guide uses this path, without the ID of the account.
+      path: '/message_template_library',
+      query: {
+        after: input.after,
+        before: input.before,
+        industry: input.industry,
+        language: input.language,
+        limit: input.limit,
+        name: input.name,
+        search: input.search,
+        topic: input.topic,
+        usecase: input.usecase
+      }
     })
+    return result
+      .andThen((response) => parsePage(response))
+      .map(({ after, before, items }) => ({ after, before, templates: items }))
+  }
 
-    return result.andThen(({ data, status }) =>
-      asString(data.id) === undefined
-        ? err({
-            code: 'INVALID_RESPONSE' as const,
-            message: 'Meta did not return the template ID',
-            status
-          })
-        : ok(data)
-    )
+  /**
+   * Creates a template from one of the library. Its fixed content cannot be edited, and Meta checks
+   * the values of its parameters when it is sent.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-library
+   */
+  async createFromLibrary(
+    template: CreateLibraryTemplateRequest,
+    options: RequestOptions = {}
+  ): AsyncResult<CreatedTemplate> {
+    const valid = await this.http.validate('templates.createFromLibrary', template)
+    if (valid.isErr()) {
+      return err(valid.error)
+    }
+    return this.post(template, options)
   }
 
   /**
@@ -314,6 +372,32 @@ class TemplatesResource {
     return result.map(() => undefined)
   }
 
+  private async post(
+    template: CreateTemplateRequest | CreateLibraryTemplateRequest,
+    options: RequestOptions
+  ): AsyncResult<CreatedTemplate> {
+    const businessAccountId = this.http.businessAccountId
+    if (businessAccountId.isErr()) {
+      return err(businessAccountId.error)
+    }
+    const result = await this.http.json<CreatedTemplate>({
+      ...options,
+      body: template,
+      method: 'POST',
+      path: `/${businessAccountId.value}/message_templates`
+    })
+
+    return result.andThen(({ data, status }) =>
+      asString(data.id) === undefined
+        ? err({
+            code: 'INVALID_RESPONSE' as const,
+            message: 'Meta did not return the template ID',
+            status
+          })
+        : ok(data)
+    )
+  }
+
   private async deleteWhere(
     query: { hsm_ids: string } | { name: string },
     options: RequestOptions
@@ -334,8 +418,10 @@ class TemplatesResource {
 
 export { TemplatesResource }
 export type {
+  LibraryPage,
   ListAllTemplatesInput,
   ListTemplatesInput,
+  SearchLibraryInput,
   SelectedTemplate,
   TemplateAnalytics,
   TemplateAnalyticsInput,

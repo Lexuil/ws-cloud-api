@@ -4,6 +4,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
+### Added
+
+- `account.get`, with the details and the health of the WhatsApp Business Account.
+- `account.getPricingAnalytics`, with the number and the cost of the delivered messages.
+- `phoneNumbers.getAutomation` and `phoneNumbers.updateAutomation`, for the prompts, the commands and the welcome message of a chat.
+- `templates.searchLibrary` and `templates.createFromLibrary`, for the templates that Meta already wrote.
+- The `name`, `category` and `language` filters of `templates.list` and `templates.listAll`.
+- `callbackData` in every message, which comes back in its status webhooks.
+- `webhooks.listAppSubscriptions`, `webhooks.subscribeApp` and `webhooks.unsubscribeApp`, for the webhook fields of the app.
+- The `health_status` field of phone numbers.
+
 ## 1.0.0-beta.0 - 2026-12-18
 
 To update from `0.19.0-beta`, follow the [migration guide](https://ws-cloud-api.lexuil.com/migration).

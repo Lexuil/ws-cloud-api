@@ -168,8 +168,75 @@ type EditTemplateRequest = Partial<Omit<CreateTemplateRequest, 'name' | 'languag
 
 type CreatedTemplate = Pick<Template, 'id' | 'status' | 'category'>
 
+/**
+ * A template written by Meta. Its fixed content cannot be edited, but its parameters can.
+ *
+ * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-library
+ */
+interface LibraryTemplate {
+  id: string
+  name: string
+  language: string
+  category: TemplateCategory | OtherString
+  topic?: string
+  usecase?: string
+  industry?: string[]
+  header?: string
+  /** With placeholders such as `{{1}}`. */
+  body?: string
+  /** Examples of the placeholders of the body. */
+  body_params?: string[]
+  /** Such as `TEXT`, `AMOUNT`, `DATE` or `PHONE NUMBER`. */
+  body_param_types?: string[]
+  buttons?: { type: string; text?: string; url?: string; phone_number?: string }[]
+}
+
+/** The details of the business that a template of the library needs. */
+interface LibraryButtonInput {
+  type:
+    | 'QUICK_REPLY'
+    | 'URL'
+    | 'PHONE_NUMBER'
+    | 'OTP'
+    | 'MPM'
+    | 'CATALOG'
+    | 'FLOW'
+    | 'VOICE_CALL'
+    | 'APP'
+    | OtherString
+  phone_number?: string
+  /** `base_url` can end with the placeholder `{{1}}`. */
+  url?: { base_url: string; url_suffix_example?: string }
+  otp_type?: 'COPY_CODE' | 'ONE_TAP' | 'ZERO_TAP' | OtherString
+  zero_tap_terms_accepted?: boolean
+  supported_apps?: { package_name: string; signature_hash: string }[]
+}
+
+/** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-library */
+interface CreateLibraryTemplateRequest {
+  /** Lowercase letters, numbers and underscores. */
+  name: string
+  language: string
+  category: TemplateCategory
+  /** The exact `name` of the template in the library. */
+  library_template_name: string
+  /** Required when the template of the library has buttons. */
+  library_template_button_inputs?: LibraryButtonInput[]
+  /** Optional parts of authentication templates. */
+  library_template_body_inputs?: {
+    add_contact_number?: boolean
+    add_learn_more_link?: boolean
+    add_security_recommendation?: boolean
+    add_track_package_link?: boolean
+    code_expiration_minutes?: number
+  }
+}
+
 export type {
   CreatedTemplate,
+  CreateLibraryTemplateRequest,
+  LibraryButtonInput,
+  LibraryTemplate,
   CreateTemplateRequest,
   EditTemplateRequest,
   NamedExample,

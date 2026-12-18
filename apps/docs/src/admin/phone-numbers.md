@@ -56,3 +56,23 @@ await whatsapp.phoneNumbers.updateSettings({
 ```
 
 Meta accepts one setting in each request.
+
+## Prompts and commands
+
+[Meta documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/conversational-components)
+
+Prompts appear when a user opens a chat with the number, and commands when the user types `/`:
+
+```ts
+await whatsapp.phoneNumbers.updateAutomation({
+  prompts: ['Track my order', 'Talk to an agent'],
+  commands: [{ command_name: 'order', command_description: 'Track an order' }],
+  enable_welcome_message: true
+})
+
+const automation = await whatsapp.phoneNumbers.getAutomation()
+```
+
+- Up to 4 prompts of 80 characters, and up to 30 commands. The names of the commands have up to 32 characters, without the `/`, and their descriptions up to 256. None can have emojis.
+- Both arrive as [text messages](../webhooks/messages): the text of the prompt, or the command with its `/`.
+- Meta does not document whether the fields that are left out are kept, so send all of them.

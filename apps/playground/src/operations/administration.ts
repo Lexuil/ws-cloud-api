@@ -1,3 +1,5 @@
+import type { PricingAnalyticsInput } from 'ws-cloud-api'
+
 import type { Field } from './define'
 
 import { withArguments, withInput, withoutInput } from './define'
@@ -91,7 +93,8 @@ const templates = [
   withInput('templates', 'list', {
     docs: 'templates/template-management',
     examples: {
-      Approved: { fields: ['name', 'status', 'language'], limit: 10, status: 'APPROVED' }
+      Approved: { fields: ['name', 'status', 'language'], limit: 10, status: 'APPROVED' },
+      Utility: { category: 'UTILITY', fields: ['name', 'category'], language: 'en_US' }
     },
     fields: [
       { key: 'fields', kind: 'choices', label: 'Fields', optional: true, options: templateFields },
@@ -101,6 +104,22 @@ const templates = [
         label: 'Status',
         optional: true,
         options: ['APPROVED', 'PENDING', 'REJECTED', 'PAUSED', 'DISABLED']
+      },
+      {
+        key: 'category',
+        kind: 'select',
+        label: 'Category',
+        optional: true,
+        options: templateCategories
+      },
+      { key: 'language', kind: 'text', label: 'Language', mono: true, optional: true },
+      {
+        hint: 'Meta does not document whether a part of the name is enough.',
+        key: 'name',
+        kind: 'text',
+        label: 'Name',
+        mono: true,
+        optional: true
       },
       ...PAGE
     ],
@@ -206,6 +225,82 @@ const templates = [
     preview: 'template',
     summary: 'Changes the content or the category.',
     title: 'Edit'
+  }),
+  withInput('templates', 'searchLibrary', {
+    docs: 'templates/template-library',
+    examples: { Deliveries: { search: 'delivery' }, Payments: { topic: 'PAYMENTS' } },
+    fields: [
+      {
+        hint: 'Text in the name or the content.',
+        key: 'search',
+        kind: 'text',
+        label: 'Search',
+        optional: true
+      },
+      {
+        key: 'topic',
+        kind: 'select',
+        label: 'Topic',
+        optional: true,
+        options: ['ACCOUNT_UPDATE', 'CUSTOMER_FEEDBACK', 'ORDER_MANAGEMENT', 'PAYMENTS']
+      },
+      {
+        key: 'industry',
+        kind: 'select',
+        label: 'Industry',
+        optional: true,
+        options: ['E_COMMERCE', 'FINANCIAL_SERVICES']
+      },
+      { key: 'language', kind: 'text', label: 'Language', mono: true, optional: true },
+      ...PAGE
+    ],
+    risk: 'read',
+    summary: 'Templates that Meta already wrote for common cases.',
+    title: 'Search the library'
+  }),
+  withInput('templates', 'createFromLibrary', {
+    docs: 'templates/template-library',
+    examples: {
+      Delivery: {
+        category: 'UTILITY',
+        language: 'en_US',
+        library_template_button_inputs: [
+          { type: 'URL', url: { base_url: 'https://example.com/orders/{{1}}' } }
+        ],
+        library_template_name: 'delivery_update_1',
+        name: 'my_delivery_update'
+      }
+    },
+    fields: [
+      {
+        hint: 'Lowercase letters, numbers and underscores.',
+        key: 'name',
+        kind: 'text',
+        label: 'Name',
+        max: 512,
+        mono: true
+      },
+      { key: 'language', kind: 'text', label: 'Language', mono: true },
+      { key: 'category', kind: 'select', label: 'Category', options: templateCategories },
+      {
+        hint: 'The exact name of the template in the library.',
+        key: 'library_template_name',
+        kind: 'text',
+        label: 'Library template',
+        mono: true
+      },
+      {
+        hint: 'Required when the template has buttons: your URL or phone number.',
+        key: 'library_template_button_inputs',
+        kind: 'json',
+        label: 'Buttons',
+        optional: true,
+        rows: 8
+      }
+    ],
+    note: 'The fixed content cannot be edited. Meta checks the parameters when it is sent.',
+    summary: 'Creates a template from one of the library.',
+    title: 'Create from the library'
   }),
   withArguments('templates', 'delete', {
     args: ({ templateIds }) => [templateIds],
@@ -414,6 +509,77 @@ const flows = [
   })
 ]
 
+const accountFields = [
+  'name',
+  'currency',
+  'timezone_id',
+  'account_review_status',
+  'business_verification_status',
+  'health_status',
+  'whatsapp_business_manager_messaging_limit',
+  'is_enabled_for_insights'
+] as const
+
+type PricingForm = Omit<PricingAnalyticsInput, 'start' | 'end'> & { start: string; end: string }
+
+const account = [
+  withInput('account', 'get', {
+    docs: 'reference/whatsapp-business-account/whatsapp-business-account-api',
+    examples: {
+      Health: {
+        fields: ['name', 'currency', 'timezone_id', 'account_review_status', 'health_status']
+      }
+    },
+    fields: [
+      { key: 'fields', kind: 'choices', label: 'Fields', optional: true, options: accountFields }
+    ],
+    risk: 'read',
+    summary: 'The details of the account, and whether it can send messages.',
+    title: 'Get'
+  }),
+  withArguments('account', 'getPricingAnalytics', {
+    args: ({ start, end, ...input }: PricingForm) => [
+      { ...input, end: new Date(end), start: new Date(start) }
+    ],
+    docs: 'analytics#pricing-analytics',
+    examples: {
+      'By category': {
+        dimensions: ['PRICING_CATEGORY' as const],
+        end: '2026-12-08',
+        granularity: 'DAILY' as const,
+        start: '2026-12-01'
+      }
+    },
+    fields: [
+      { hint: 'Up to one year ago.', key: 'start', kind: 'text', label: 'Start', mono: true },
+      { key: 'end', kind: 'text', label: 'End', mono: true },
+      {
+        key: 'granularity',
+        kind: 'select',
+        label: 'Period',
+        options: ['HALF_HOUR', 'DAILY', 'MONTHLY']
+      },
+      {
+        key: 'dimensions',
+        kind: 'choices',
+        label: 'Split by',
+        optional: true,
+        options: ['PRICING_CATEGORY', 'PRICING_TYPE', 'COUNTRY', 'PHONE', 'TIER']
+      },
+      {
+        itemLabel: 'country',
+        key: 'countryCodes',
+        kind: 'texts',
+        label: 'Countries',
+        optional: true
+      }
+    ],
+    risk: 'read',
+    summary: 'How many messages were delivered, and what they cost.',
+    title: 'Costs'
+  })
+]
+
 const media = [
   withInput('media', 'upload', {
     docs: 'business-phone-numbers/media',
@@ -578,6 +744,58 @@ const phoneNumbers = [
     note: 'Meta accepts one setting in each request.',
     summary: 'Changes one setting.',
     title: 'Update the settings'
+  }),
+  withoutInput('phoneNumbers', 'getAutomation', {
+    docs: 'business-phone-numbers/conversational-components',
+    risk: 'read',
+    summary: 'The prompts and the commands that users see.',
+    title: 'Get prompts and commands'
+  }),
+  withInput('phoneNumbers', 'updateAutomation', {
+    docs: 'business-phone-numbers/conversational-components',
+    examples: {
+      Coffee: {
+        commands: [
+          { command_description: 'Track an order', command_name: 'order' },
+          { command_description: 'See the menu of today', command_name: 'menu' }
+        ],
+        prompts: ['Track my order', 'Talk to an agent']
+      }
+    },
+    fields: [
+      {
+        hint: 'Up to 4, with 80 characters and no emojis.',
+        itemLabel: 'prompt',
+        key: 'prompts',
+        kind: 'texts',
+        label: 'Prompts',
+        maxItems: 4,
+        optional: true
+      },
+      {
+        fields: [
+          {
+            hint: 'Without the /.',
+            key: 'command_name',
+            kind: 'text',
+            label: 'Name',
+            max: 32,
+            mono: true
+          },
+          { key: 'command_description', kind: 'text', label: 'Description', max: 256 }
+        ],
+        itemLabel: 'command',
+        key: 'commands',
+        kind: 'list',
+        label: 'Commands',
+        maxItems: 30,
+        optional: true
+      },
+      { key: 'enable_welcome_message', kind: 'switch', label: 'Welcome message', optional: true }
+    ],
+    note: 'Users see the change. Meta does not document whether the fields that are left out are kept.',
+    summary: 'Sets the prompts and the commands of the chat.',
+    title: 'Set prompts and commands'
   })
 ]
 
@@ -785,6 +1003,43 @@ const subscriptions = [
     summary: 'Uses another URL for one phone number.',
     title: 'Set the URL of a number'
   }),
+  withoutInput('webhooks', 'listAppSubscriptions', {
+    docs: 'https://developers.facebook.com/docs/graph-api/reference/app/subscriptions',
+    risk: 'read',
+    serverOnly: appSecret,
+    summary: 'The fields of the webhooks that the app receives.',
+    title: 'List the fields of the app'
+  }),
+  withInput('webhooks', 'subscribeApp', {
+    docs: 'webhooks/create-webhook-endpoint',
+    examples: {
+      Messages: {
+        callbackUrl: 'https://example.com/webhook',
+        fields: ['messages', 'message_template_status_update'],
+        verifyToken: 'VERIFY_TOKEN'
+      }
+    },
+    fields: [
+      ...callbackFields,
+      { itemLabel: 'field', key: 'fields', kind: 'texts', label: 'Fields' },
+      { key: 'includeValues', kind: 'switch', label: 'Include the values', optional: true }
+    ],
+    note: 'Meta first sends a request to verify the URL. The other fields are kept.',
+    serverOnly: appSecret,
+    summary: 'Adds fields to the webhooks of the app, and sets its URL.',
+    title: 'Subscribe the app to fields'
+  }),
+  withArguments('webhooks', 'unsubscribeApp', {
+    args: ({ fields }: { fields?: string[] }) => [fields],
+    docs: 'https://developers.facebook.com/docs/graph-api/reference/app/subscriptions',
+    examples: { Flows: { fields: ['flows'] } },
+    fields: [{ itemLabel: 'field', key: 'fields', kind: 'texts', label: 'Fields', optional: true }],
+    note: 'Without fields, the app stops receiving all the WhatsApp webhooks.',
+    risk: 'danger',
+    serverOnly: appSecret,
+    summary: 'Removes fields from the webhooks of the app.',
+    title: 'Unsubscribe the app from fields'
+  }),
   withoutInput('webhooks', 'removePhoneNumberCallback', {
     docs: 'webhooks/override',
     note: 'The phone number uses the URL of the account or the app again.',
@@ -830,6 +1085,7 @@ const tokens = [
 ]
 
 export {
+  account,
   blockedUsers,
   flows,
   media,

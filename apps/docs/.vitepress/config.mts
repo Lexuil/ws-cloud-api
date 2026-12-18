@@ -60,6 +60,7 @@ export default defineConfig({
           { text: 'Templates', link: '/templates/manage' },
           { text: 'Flows', link: '/flows/manage' },
           { text: 'Flow endpoint', link: '/flows/endpoint' },
+          { text: 'Account', link: '/admin/account' },
           { text: 'Phone numbers', link: '/admin/phone-numbers' },
           { text: 'Profile, QR codes and blocked users', link: '/admin/profile' },
           { text: 'Tokens', link: '/admin/tokens' }

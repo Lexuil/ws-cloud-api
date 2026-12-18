@@ -16,6 +16,7 @@ const groups: OperationGroup[] = [
   { name: 'Conversation', operations: messages.conversationActions },
   { name: 'Media', operations: administration.media },
   { name: 'Templates', operations: administration.templates },
+  { name: 'Account', operations: administration.account },
   { name: 'Flows', operations: administration.flows },
   { name: 'Phone numbers', operations: administration.phoneNumbers },
   { name: 'Business profile', operations: administration.profile },
