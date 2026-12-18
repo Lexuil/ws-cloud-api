@@ -1,6 +1,6 @@
 {
   "name": "ws-cloud-api",
-  "version": "0.19.0-beta",
+  "version": "1.0.0-beta.0",
   "description": "Typed WhatsApp Cloud API client for Node.js",
   "keywords": [
     "chatbot",
