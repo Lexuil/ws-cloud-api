@@ -43,7 +43,7 @@
     },
     "packages/ws-cloud-api": {
       "name": "ws-cloud-api",
-      "version": "1.0.0-beta.0",
+      "version": "1.0.0-beta.1",
       "dependencies": {
         "neverthrow": "8.2.0",
       },
