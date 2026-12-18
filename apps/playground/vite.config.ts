@@ -1,17 +1,23 @@
-import path from 'path'
-import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite-plus'
 
-// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src/')
+      '@': fileURLToPath(new URL('src', import.meta.url)),
+      // `ws-cloud-api/webhooks` also verifies signatures, which the playground does not do.
+      'node:crypto': fileURLToPath(new URL('src/lib/no-crypto.ts', import.meta.url))
     }
   },
-  define: {
-    'process.env': {}
-  }
+  run: {
+    tasks: {
+      build: { command: 'vp build' },
+      dev: { command: 'vp dev' },
+      typecheck: { command: 'vue-tsc --noEmit' }
+    }
+  },
+  test: { include: ['src/__tests__/**/*.test.ts'] }
 })

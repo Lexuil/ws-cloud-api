@@ -1,7 +1,20 @@
 {
   "name": "ws-cloud-api",
-  "version": "0.18.0-alpha",
-  "description": "WhatsApp Cloud API for NodeJS",
+  "version": "0.19.0-beta",
+  "description": "Typed WhatsApp Cloud API client for Node.js",
+  "keywords": [
+    "chatbot",
+    "cloud-api",
+    "meta",
+    "typescript",
+    "webhook",
+    "whatsapp",
+    "whatsapp-business",
+    "whatsapp-cloud-api"
+  ],
+  "homepage": "https://ws-cloud-api.lexuil.com/",
+  "bugs": "https://github.com/Lexuil/ws-cloud-api/issues",
+  "license": "MIT",
   "author": {
     "name": "Lexuil",
     "email": "lexuil.dev@gmail.com",
@@ -9,78 +22,74 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Lexuil/ws-cloud-api.git"
+    "url": "git+https://github.com/Lexuil/ws-cloud-api.git",
+    "directory": "packages/ws-cloud-api"
   },
-  "homepage": "https://ws-cloud-api.lexuil.com/",
+  "files": [
+    "dist",
+    "skills"
+  ],
   "type": "module",
-  "scripts": {
-    "build": "unbuild",
-    "clean": "unbuild --clean",
-    "test:messages": "jiti ./src/test/messages.ts",
-    "test:webhook": "jiti ./src/test/webhook.ts",
-    "test:templates": "jiti ./src/test/templates.ts",
-    "test:media": "jiti ./src/test/media.ts",
-    "lint": "eslint \"./src/**/*.ts\"",
-    "lint:fix": "eslint \"./src/**/*.ts\" --fix",
-    "check-types": "tsc --noEmit"
-  },
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
   "exports": {
     ".": {
       "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs"
     },
-    "./webhook": {
-      "import": "./dist/webhook.mjs",
-      "require": "./dist/webhook.cjs",
-      "types": "./dist/webhook.d.ts"
+    "./arktype": {
+      "import": "./dist/arktype.mjs",
+      "require": "./dist/arktype.cjs"
     },
-    "./messaging": {
-      "import": "./dist/messaging.mjs",
-      "require": "./dist/messaging.cjs",
-      "types": "./dist/messaging.d.ts"
+    "./flows-endpoint": {
+      "import": "./dist/flows-endpoint.mjs",
+      "require": "./dist/flows-endpoint.cjs"
     },
-    "./templates": {
-      "import": "./dist/templates.mjs",
-      "require": "./dist/templates.cjs",
-      "types": "./dist/templates.d.ts"
+    "./webhooks": {
+      "import": "./dist/webhooks.mjs",
+      "require": "./dist/webhooks.cjs"
     },
-    "./media": {
-      "import": "./dist/media.mjs",
-      "require": "./dist/media.cjs",
-      "types": "./dist/media.d.ts"
-    }
+    "./package.json": "./package.json"
   },
-  "main": "./dist/index.cjs",
-  "files": [
-    "dist"
-  ],
-  "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
-    "@types/node": "catalog:",
-    "dotenv": "17.2.3",
-    "jiti": "2.6.1",
-    "typescript": "catalog:",
-    "unbuild": "3.6.1"
+  "scripts": {
+    "build": "vp pack",
+    "release": "bumpp",
+    "prepublishOnly": "vp pack",
+    "test": "vp test run",
+    "test:watch": "vp test",
+    "typecheck": "tsc --noEmit",
+    "smoke:admin": "bun run ./scripts/smoke/admin.ts",
+    "smoke:media": "bun run ./scripts/smoke/media.ts",
+    "smoke:messages": "bun run ./scripts/smoke/messages.ts",
+    "smoke:templates": "bun run ./scripts/smoke/templates.ts",
+    "smoke:tokens": "bun run ./scripts/smoke/tokens.ts",
+    "smoke:webhook": "bun run ./scripts/smoke/webhook.ts"
   },
   "dependencies": {
-    "cross-fetch": "4.1.0"
+    "neverthrow": "8.2.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/core": "0.18.5",
+    "@types/node": "catalog:",
+    "arktype": "3.0.1",
+    "bumpp": "12.3.0",
+    "publint": "0.3.25",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
-    "pino": "^10.1.0"
+    "arktype": "^3.0.0"
   },
   "peerDependenciesMeta": {
-    "pino": {
+    "arktype": {
       "optional": true
     }
   },
-  "keywords": [
-    "whatsapp",
-    "cloud",
-    "api",
-    "nodejs",
-    "messaging",
-    "webhook",
-    "media"
-  ]
+  "engines": {
+    "node": ">=22.0.0"
+  }
 }
