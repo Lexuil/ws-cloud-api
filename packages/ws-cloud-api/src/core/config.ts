@@ -15,9 +15,11 @@ type SchemaName =
   | `messages.${string}`
   | 'flows.create'
   | 'flows.update'
+  | 'phoneNumbers.updateAutomation'
   | 'profile.update'
   | 'qrCodes.save'
   | 'templates.create'
+  | 'templates.createFromLibrary'
   | 'templates.edit'
 
 type Schemas = Partial<Record<SchemaName, StandardSchemaV1>>

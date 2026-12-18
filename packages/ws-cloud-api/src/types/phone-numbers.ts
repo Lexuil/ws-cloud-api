@@ -1,3 +1,5 @@
+import type { HealthStatus } from './account'
+
 /** Allows values that Meta can add, and keeps the autocomplete of the known ones. */
 type OtherString = string & NonNullable<unknown>
 
@@ -38,6 +40,8 @@ interface PhoneNumber {
   host_platform?: 'CLOUD_API' | 'ON_PREMISE' | 'NOT_APPLICABLE' | OtherString
   messaging_limit_tier?: string
   is_official_business_account?: boolean
+  /** Whether the phone number can send messages, and why not. */
+  health_status?: HealthStatus
   /** The URLs that receive the webhooks. The most specific one is used. */
   webhook_configuration?: {
     phone_number?: string
@@ -47,6 +51,26 @@ interface PhoneNumber {
 }
 
 type PhoneNumberField = keyof PhoneNumber
+
+/**
+ * What users see when they start a conversation: the prompts that they can tap, and the commands
+ * that appear when they type `/`. Both arrive as text messages.
+ *
+ * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/conversational-components
+ */
+interface ConversationalAutomation {
+  /** Up to 4, with up to 80 characters each and no emojis. */
+  prompts?: string[]
+  /** Up to 30, with unique names. */
+  commands?: {
+    /** Without the `/`. Up to 32 characters and no emojis. */
+    command_name: string
+    /** Up to 256 characters and no emojis. */
+    command_description: string
+  }[]
+  /** Enables the welcome messages of new conversations. */
+  enable_welcome_message?: boolean
+}
 
 /** Settings of a phone number, in the format that Meta uses. */
 interface PhoneNumberSettings {
@@ -132,6 +156,7 @@ export type {
   BusinessProfile,
   BusinessProfileUpdate,
   BusinessVertical,
+  ConversationalAutomation,
   PhoneNumber,
   PhoneNumberField,
   PhoneNumberSettings,

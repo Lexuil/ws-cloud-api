@@ -2,7 +2,9 @@ import { err, ok } from 'neverthrow'
 
 import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
 
-import { asRecord, asRecords, asString } from '@/core/guards'
+import { asBoolean, asRecord, asRecords, asString } from '@/core/guards'
+
+const OBJECT = 'whatsapp_business_account'
 
 interface WebhookCallback {
   /** URL that receives the webhooks instead of the one of the app. Up to 200 characters. */
@@ -17,6 +19,25 @@ interface SubscribedApp {
   link?: string
   /** Set when the account uses a URL other than the one of the app. */
   callbackUrl?: string
+}
+
+/** The fields of the webhooks that an app receives, and where. */
+interface AppSubscription {
+  /** `whatsapp_business_account` for WhatsApp. Other products of the app can appear too. */
+  object?: string
+  callbackUrl?: string
+  active?: boolean
+  fields: { name?: string; version?: string }[]
+}
+
+interface SubscribeAppInput {
+  /** Receives a request to verify it, which must be answered with `verifyChallenge`. */
+  callbackUrl: string
+  verifyToken: string
+  /** Fields such as `messages` or `message_template_status_update`. */
+  fields: string[]
+  /** Include the new values in the webhooks. */
+  includeValues?: boolean
 }
 
 /**
@@ -103,6 +124,97 @@ class WebhooksResource {
     return this.configurePhoneNumber({ override_callback_uri: '' }, options)
   }
 
+  /**
+   * Returns the fields that the app receives, and its URL. It needs `appId` and `appSecret`, so use
+   * it only on a server.
+   *
+   * @see https://developers.facebook.com/docs/graph-api/reference/app/subscriptions
+   */
+  async listAppSubscriptions(options: RequestOptions = {}): AsyncResult<AppSubscription[]> {
+    const appId = this.http.appId
+    if (appId.isErr()) {
+      return err(appId.error)
+    }
+    const result = await this.http.json<{ data?: unknown }>({
+      ...options,
+      auth: 'app',
+      method: 'GET',
+      path: `/${encodeURIComponent(appId.value)}/subscriptions`
+    })
+    return result.andThen(({ data, status }) =>
+      Array.isArray(data.data)
+        ? ok(
+            asRecords(data.data).map((subscription) => ({
+              active: asBoolean(subscription['active']),
+              callbackUrl: asString(subscription['callback_url']),
+              // The reference describes strings and the guide shows objects.
+              fields: (Array.isArray(subscription['fields']) ? subscription['fields'] : []).map(
+                (field: unknown) =>
+                  typeof field === 'string'
+                    ? { name: field }
+                    : {
+                        name: asString(asRecord(field)['name']),
+                        version: asString(asRecord(field)['version'])
+                      }
+              ),
+              object: asString(subscription['object'])
+            }))
+          )
+        : err({
+            code: 'INVALID_RESPONSE' as const,
+            message: 'Meta did not return the subscriptions of the app',
+            status
+          })
+    )
+  }
+
+  /**
+   * Sets the URL of the app and adds fields to its WhatsApp webhooks, without removing the others.
+   * Meta first sends a request to verify the URL. It needs `appId` and `appSecret`, so use it only
+   * on a server.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint
+   */
+  async subscribeApp(input: SubscribeAppInput, options: RequestOptions = {}): AsyncResult<void> {
+    const appId = this.http.appId
+    if (appId.isErr()) {
+      return err(appId.error)
+    }
+    return this.http.command({
+      ...options,
+      auth: 'app',
+      body: {
+        callback_url: input.callbackUrl,
+        fields: input.fields,
+        include_values: input.includeValues,
+        object: OBJECT,
+        verify_token: input.verifyToken
+      },
+      method: 'POST',
+      path: `/${encodeURIComponent(appId.value)}/subscriptions`
+    })
+  }
+
+  /**
+   * The app stops receiving these fields of the WhatsApp webhooks. **Without `fields`, it stops
+   * receiving all of them.** It needs `appId` and `appSecret`, so use it only on a server.
+   *
+   * @see https://developers.facebook.com/docs/graph-api/reference/app/subscriptions
+   */
+  async unsubscribeApp(fields?: string[], options: RequestOptions = {}): AsyncResult<void> {
+    const appId = this.http.appId
+    if (appId.isErr()) {
+      return err(appId.error)
+    }
+    return this.http.command({
+      ...options,
+      auth: 'app',
+      method: 'DELETE',
+      path: `/${encodeURIComponent(appId.value)}/subscriptions`,
+      query: { fields: fields?.join(','), object: OBJECT }
+    })
+  }
+
   private async changeSubscription(
     method: 'POST' | 'DELETE',
     body: object | undefined,
@@ -138,4 +250,4 @@ class WebhooksResource {
 }
 
 export { WebhooksResource }
-export type { SubscribedApp, WebhookCallback }
+export type { AppSubscription, SubscribeAppInput, SubscribedApp, WebhookCallback }

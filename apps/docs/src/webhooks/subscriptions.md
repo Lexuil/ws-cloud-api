@@ -22,6 +22,28 @@ await whatsapp.webhooks.unsubscribe()
 `unsubscribe` stops the webhooks of the account in that app.
 :::
 
+## Fields of the app
+
+The URL of the app and the fields that it receives, such as `messages` or `message_template_status_update`, are usually set in the App Dashboard. These methods do the same, with the token of the app, so they need `appId` and `appSecret`. **Use them only on a server.**
+
+```ts
+const subscriptions = await whatsapp.webhooks.listAppSubscriptions()
+
+await whatsapp.webhooks.subscribeApp({
+  callbackUrl: 'https://example.com/webhook',
+  verifyToken,
+  fields: ['messages', 'flows']
+})
+
+await whatsapp.webhooks.unsubscribeApp(['flows'])
+```
+
+Meta first sends a request to verify the URL, which must answer with [`verifyChallenge`](./setup). `subscribeApp` adds fields without removing the others.
+
+::: warning
+`unsubscribeApp()` without fields stops all the WhatsApp webhooks of the app.
+:::
+
 ## Another URL
 
 By default, the webhooks go to the URL of the app. You can use another one for an account or for a phone number, for example in a staging environment:

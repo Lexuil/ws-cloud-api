@@ -25,6 +25,14 @@ if (page.isOk() && page.value.after !== undefined) {
 
 With `fields`, the type of the result only has those fields and the ID. `templates.get` returns one template by its ID.
 
+Filter by `status`, `name`, `category` and `language`:
+
+```ts
+const orders = await whatsapp.templates.listAll({ category: 'UTILITY', language: 'es' })
+```
+
+Meta does not document whether `name` matches the whole name or a part of it.
+
 ## Create
 
 ```ts
@@ -69,6 +77,30 @@ if (upload.isOk()) {
 ```
 
 With [`retry`](../errors#retries), an interrupted upload continues from where it stopped.
+
+## From the library
+
+[Meta documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-library)
+
+Meta has templates already written for common cases, such as delivery updates and payment reminders. Their fixed content cannot be edited:
+
+```ts
+const library = await whatsapp.templates.searchLibrary({ search: 'delivery', language: 'en_US' })
+
+await whatsapp.templates.createFromLibrary({
+  name: 'my_delivery_update',
+  language: 'en_US',
+  category: 'UTILITY',
+  library_template_name: 'delivery_update_1',
+  // Required when the template of the library has buttons
+  library_template_button_inputs: [
+    { type: 'URL', url: { base_url: 'https://example.com/orders/{{1}}' } },
+    { type: 'PHONE_NUMBER', phone_number: '+15550000000' }
+  ]
+})
+```
+
+`searchLibrary` also filters by `topic`, `usecase`, `industry` and `name`. Meta checks the values of the parameters when the template is sent, and fails when they are not of the expected kind, such as a date or an amount.
 
 ## Edit
 

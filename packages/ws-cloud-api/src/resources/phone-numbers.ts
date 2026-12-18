@@ -3,6 +3,7 @@ import { err } from 'neverthrow'
 import type { AsyncResult, HttpClient, RequestOptions } from '@/core/http'
 import type { Cursors, PageInput } from '@/core/pagination'
 import type {
+  ConversationalAutomation,
   PhoneNumber,
   PhoneNumberField,
   PhoneNumberSettings,
@@ -192,6 +193,39 @@ class PhoneNumbersResource {
     options?: RequestOptions
   ): AsyncResult<void> {
     return this.post('/settings', settings, options)
+  }
+
+  /** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/conversational-components */
+  async getAutomation(options: RequestOptions = {}): AsyncResult<ConversationalAutomation> {
+    const phoneNumberId = this.http.phoneNumberId
+    if (phoneNumberId.isErr()) {
+      return err(phoneNumberId.error)
+    }
+    const result = await this.http.json<{ conversational_automation?: ConversationalAutomation }>({
+      ...options,
+      method: 'GET',
+      path: `/${phoneNumberId.value}`,
+      query: { fields: 'conversational_automation' }
+    })
+    // The field can be missing when nothing is configured.
+    return result.map(({ data }) => data.conversational_automation ?? {})
+  }
+
+  /**
+   * Sets the prompts, the commands and the welcome message. Meta does not document whether the ones
+   * that are left out are kept, so send all of them.
+   *
+   * @see https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-account/conversational-automation-api
+   */
+  async updateAutomation(
+    automation: ConversationalAutomation,
+    options?: RequestOptions
+  ): AsyncResult<void> {
+    const valid = await this.http.validate('phoneNumbers.updateAutomation', automation)
+    if (valid.isErr()) {
+      return err(valid.error)
+    }
+    return this.post('/conversational_automation', automation, options)
   }
 
   private async post(

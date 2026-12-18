@@ -2,6 +2,7 @@ import type { WhatsAppClientOptions } from './core/config'
 import type { ApiRequest, AsyncResult } from './core/http'
 
 import { HttpClient } from './core/http'
+import { AccountResource } from './resources/account'
 import { BlockedUsersResource } from './resources/blocked-users'
 import { FlowsResource } from './resources/flows'
 import { MediaResource } from './resources/media'
@@ -22,6 +23,7 @@ import { WebhooksResource } from './resources/webhooks'
  * const result = await whatsapp.messages.sendText({ to: '573001234567', text: 'Hello!' })
  */
 class WhatsAppClient {
+  readonly account: AccountResource
   readonly messages: MessagesResource
   readonly media: MediaResource
   readonly flows: FlowsResource
@@ -40,6 +42,7 @@ class WhatsAppClient {
   constructor(options: WhatsAppClientOptions) {
     this.options = options
     this.http = new HttpClient(options)
+    this.account = new AccountResource(this.http)
     this.media = new MediaResource(this.http)
     this.messages = new MessagesResource(this.http, this.media)
     this.templates = new TemplatesResource(this.http)

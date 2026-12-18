@@ -45,6 +45,16 @@ await whatsapp.messages.sendText({
 })
 ```
 
+## Your own data
+
+`callbackData` comes back in the [status webhooks](../webhooks/messages#statuses) of the message, for example to know which order it belongs to:
+
+```ts
+await whatsapp.messages.sendText({ to: '573001234567', text: 'Paid', callbackData: 'order-42' })
+```
+
+It has up to 512 characters. Do not put personal data in it.
+
 ## Result
 
 | Field           | Content                                                                  |

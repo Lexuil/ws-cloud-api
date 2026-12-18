@@ -14,6 +14,11 @@ type Recipient =
 interface MessageOptions {
   /** ID of a previous message in the conversation to reply to. */
   replyTo?: string
+  /**
+   * Your own data, up to 512 characters. It comes back as `callbackData` in the status webhooks of
+   * the message. Do not put personal data in it.
+   */
+  callbackData?: string
 }
 
 type MessageTarget = Recipient & MessageOptions
@@ -301,6 +306,7 @@ type MessageRequest = MessagePayload & {
   to?: string
   recipient?: string
   context?: { message_id: string }
+  biz_opaque_callback_data?: string
 }
 
 /** Meta accepted the message. Webhooks report whether it was delivered. */

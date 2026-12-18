@@ -240,6 +240,108 @@ function createFlows(): Data[] {
   ]
 }
 
+/** A few templates like the ones of Meta's library. */
+const libraryTemplates: Data[] = [
+  {
+    body: 'Good news! Your order *{{1}}* is on its way. Track it with the button below.',
+    body_param_types: ['TEXT'],
+    body_params: ['A-1234'],
+    buttons: [{ text: 'Track order', type: 'URL', url: 'https://www.example.com/' }],
+    category: 'UTILITY',
+    id: '7147013345418927',
+    industry: ['E_COMMERCE'],
+    language: 'en_US',
+    name: 'delivery_update_1',
+    topic: 'ORDER_MANAGEMENT',
+    usecase: 'DELIVERY_UPDATE'
+  },
+  {
+    body: 'Hi {{1}}, your payment of {{2}} is due on {{3}}.',
+    body_param_types: ['TEXT', 'AMOUNT', 'DATE'],
+    body_params: ['Ana', 'USD 25.00', '2026-12-31'],
+    buttons: [{ phone_number: '+15550000000', text: 'Call us', type: 'PHONE_NUMBER' }],
+    category: 'UTILITY',
+    id: '7147013345418928',
+    industry: ['FINANCIAL_SERVICES'],
+    language: 'en_US',
+    name: 'payment_due_reminder_1',
+    topic: 'PAYMENTS',
+    usecase: 'PAYMENT_DUE_REMINDER'
+  }
+]
+
+function matchesLibrary(template: Data, { searchParams }: URL): boolean {
+  const search = searchParams.get('search')?.toLowerCase()
+  const text = `${asText(template['name'])} ${asText(template['body'])}`.toLowerCase()
+  return (
+    (search === undefined || text.includes(search)) &&
+    ['topic', 'usecase', 'language', 'name'].every(
+      (key) => !searchParams.has(key) || template[key] === searchParams.get(key)
+    ) &&
+    (!searchParams.has('industry') ||
+      asList(template['industry']).includes(searchParams.get('industry')))
+  )
+}
+
+const health = {
+  can_send_message: 'AVAILABLE',
+  entities: [
+    { can_send_message: 'AVAILABLE', entity_type: 'WABA', id: BUSINESS_ACCOUNT_ID },
+    { can_send_message: 'AVAILABLE', entity_type: 'BUSINESS', id: '1000000000000001' },
+    { can_send_message: 'AVAILABLE', entity_type: 'APP', id: APP_ID }
+  ]
+}
+
+const account: Data = {
+  account_review_status: 'APPROVED',
+  business_verification_status: 'VERIFIED',
+  country: 'CO',
+  currency: 'USD',
+  health_status: health,
+  id: BUSINESS_ACCOUNT_ID,
+  is_enabled_for_insights: true,
+  message_template_namespace: 'SIMULATED_NAMESPACE',
+  name: 'Example Coffee',
+  ownership_type: 'SELF',
+  status: 'ACTIVE',
+  timezone_id: '1',
+  whatsapp_business_manager_messaging_limit: 'TIER_2K'
+}
+
+/** Reads an argument of a field, such as `start(1780272000)`. */
+function getArgument(field: string, name: string): string | undefined {
+  return new RegExp(`\\.${name}\\(([^)]*)\\)`).exec(field)?.[1]
+}
+
+function getPricingAnalytics(field: string): Data {
+  const day = 86_400
+  const end = Number(getArgument(field, 'end') ?? 0)
+  const start = Math.max(Number(getArgument(field, 'start') ?? 0), end - 31 * day)
+  const dimensions = getArgument(field, 'dimensions')?.split(',') ?? []
+  const categories = dimensions.includes('PRICING_CATEGORY')
+    ? ['MARKETING', 'UTILITY', 'SERVICE']
+    : [undefined]
+  const prices: Record<string, number> = { MARKETING: 0.0125, SERVICE: 0, UTILITY: 0.0008 }
+  const points = []
+  for (let time = start; time < end; time += day) {
+    for (const category of categories) {
+      const volume = 40 + ((time / day) % 7) * 6
+      points.push({
+        cost: Math.round(volume * (category === undefined ? 0.006 : prices[category]) * 100) / 100,
+        end: time + day,
+        start: time,
+        volume,
+        ...(category === undefined ? {} : { pricing_category: category }),
+        ...(dimensions.includes('PRICING_TYPE')
+          ? { pricing_type: category === 'SERVICE' ? 'FREE_CUSTOMER_SERVICE' : 'REGULAR' }
+          : {}),
+        ...(dimensions.includes('COUNTRY') ? { country: 'CO' } : {})
+      })
+    }
+  }
+  return { data: [{ data_points: points }] }
+}
+
 /** Drawn here because a real code would need a real phone number. */
 function createQrImage(): string {
   const cells = Array.from({ length: 121 }, (_, index) => index).filter(
@@ -287,6 +389,13 @@ class Simulator {
     quality_rating: 'GREEN',
     status: 'CONNECTED',
     verified_name: 'Example Coffee'
+  }
+  private automation: Data | undefined = undefined
+  private appSubscription: Data = {
+    active: true,
+    callback_url: 'https://example.com/webhook',
+    fields: [{ name: 'messages', version: 'v26.0' }],
+    object: 'whatsapp_business_account'
   }
   private apps: Data[] = [
     { whatsapp_business_api_data: { id: APP_ID, link: 'https://example.com', name: 'Example app' } }
@@ -355,6 +464,12 @@ class Simulator {
     if (resource === 'access_token' || resource === 'access_tokens') {
       return Response.json({ access_token: 'SIMULATED_TOKEN', expires_in: 5_184_000 })
     }
+    if (owner === 'message_template_library') {
+      return page(
+        libraryTemplates.filter((template) => matchesLibrary(template, url)),
+        url
+      )
+    }
     if (owner.startsWith('upload:')) {
       return Response.json({ h: '4::aW1hZ2UvcG5n:SIMULATED_HANDLE' })
     }
@@ -370,9 +485,17 @@ class Simulator {
         return Response.json({ id: 'upload:SIMULATED_SESSION' })
       }
       case 'GET message_templates': {
-        const status = url.searchParams.get('status')?.toUpperCase()
+        const { searchParams } = url
+        const status = searchParams.get('status')?.toUpperCase()
         return page(
-          this.templates.filter((item) => status === undefined || item['status'] === status),
+          this.templates.filter(
+            (item) =>
+              (status === undefined || item['status'] === status) &&
+              (!searchParams.has('name') || item['name'] === searchParams.get('name')) &&
+              ['category', 'language'].every(
+                (key) => !searchParams.has(key) || item[key] === searchParams.get(key)
+              )
+          ),
           url
         )
       }
@@ -466,6 +589,17 @@ class Simulator {
               ]
         return Response.json(success)
       }
+      case 'POST conversational_automation': {
+        this.automation = { ...this.automation, ...body }
+        return Response.json(success)
+      }
+      case 'GET subscriptions': {
+        return Response.json({ data: [this.appSubscription] })
+      }
+      case 'POST subscriptions':
+      case 'DELETE subscriptions': {
+        return this.changeAppSubscription(request.method, url, body)
+      }
       case 'POST request_code':
       case 'POST verify_code': {
         return Response.json(success)
@@ -490,11 +624,35 @@ class Simulator {
     const isRead = request.method === 'GET'
 
     if (id === BUSINESS_ACCOUNT_ID) {
-      return Response.json({ id })
+      const pricing = fields?.find((field) => field.startsWith('pricing_analytics'))
+      if (isRead && pricing !== undefined) {
+        // The arguments of the field have commas, so they are read from the whole parameter.
+        const field = request.url.searchParams.get('fields') ?? ''
+        return Response.json({ id, pricing_analytics: getPricingAnalytics(field) })
+      }
+      return Response.json(
+        isRead
+          ? select(
+              account,
+              fields ?? ['name', 'currency', 'timezone_id', 'message_template_namespace']
+            )
+          : { id }
+      )
     }
     if (id === PHONE_NUMBER_ID) {
       if (isRead) {
-        return Response.json(select(this.phoneNumber, fields))
+        return Response.json(
+          select(
+            {
+              ...this.phoneNumber,
+              ...(fields?.includes('conversational_automation') && this.automation !== undefined
+                ? { conversational_automation: this.automation }
+                : {}),
+              ...(fields?.includes('health_status') ? { health_status: health } : {})
+            },
+            fields
+          )
+        )
       }
       const name = asText(body['new_display_name'])
       if (name !== undefined) {
@@ -580,13 +738,20 @@ class Simulator {
     }
 
     const messageId = createMessageId()
+    const callbackData = asText(body['biz_opaque_callback_data'])
     const deliveryError = deliveryErrors[this.options.getFailure?.() ?? 'none']
     if (deliveryError === undefined) {
       for (const [index, status] of ['sent', 'delivered', 'read'].entries()) {
-        this.options.onWebhook?.(createStatusWebhook(messageId, status), 500 + index * 900)
+        this.options.onWebhook?.(
+          createStatusWebhook(messageId, status, undefined, callbackData),
+          500 + index * 900
+        )
       }
     } else {
-      this.options.onWebhook?.(createStatusWebhook(messageId, 'failed', [deliveryError]), 900)
+      this.options.onWebhook?.(
+        createStatusWebhook(messageId, 'failed', [deliveryError], callbackData),
+        900
+      )
     }
 
     const userId = asText(body['recipient'])
@@ -662,6 +827,70 @@ class Simulator {
     })
   }
 
+  private changeAppSubscription(method: string, { searchParams }: URL, body: Data): Response {
+    const current = asList(this.appSubscription['fields']).map(asData)
+    if (method === 'DELETE') {
+      const removed = searchParams.get('fields')?.split(',')
+      this.appSubscription = {
+        ...this.appSubscription,
+        fields:
+          removed === undefined
+            ? []
+            : current.filter((field) => !removed.includes(asText(field['name']) ?? ''))
+      }
+      return Response.json(success)
+    }
+    const added = asList(body['fields'])
+      .map(asText)
+      .filter((name) => name !== undefined && !current.some((field) => field['name'] === name))
+      .map((name) => ({ name, version: 'v26.0' }))
+    this.appSubscription = {
+      ...this.appSubscription,
+      active: true,
+      callback_url: body['callback_url'] ?? this.appSubscription['callback_url'],
+      fields: [...current, ...added]
+    }
+    return Response.json(success)
+  }
+
+  /** Library templates are approved without review. */
+  private createFromLibrary(body: Data): Response {
+    const source = libraryTemplates.find((item) => item['name'] === body['library_template_name'])
+    if (source === undefined) {
+      return missing(asText(body['library_template_name']) ?? '')
+    }
+    const inputs = asList(body['library_template_button_inputs']).map(asData)
+    const buttons = asList(source['buttons'])
+      .map(asData)
+      .map((button) => {
+        const input = inputs.find((item) => item['type'] === button['type'])
+        const values: Data = {}
+        if (input?.['phone_number'] !== undefined) {
+          values['phone_number'] = input['phone_number']
+        }
+        if (input?.['url'] !== undefined) {
+          values['url'] = asData(input['url'])['base_url']
+        }
+        return Object.assign({}, button, values)
+      })
+    const template: Data = {
+      category: source['category'],
+      components: [
+        { text: source['body'], type: 'BODY' },
+        ...(buttons.length === 0 ? [] : [{ buttons, type: 'BUTTONS' }])
+      ],
+      id: createId(),
+      language: body['language'],
+      library_template_name: source['name'],
+      name: body['name'],
+      parameter_format: 'POSITIONAL',
+      status: 'APPROVED'
+    }
+    this.templates.unshift(template)
+    const { category, id, status } = template
+    return Response.json({ category, id, status })
+  }
+
   private createTemplate(body: Data): Response {
     const isRepeated = this.templates.some(
       (item) => item['name'] === body['name'] && item['language'] === body['language']
@@ -673,6 +902,9 @@ class Simulator {
         'Invalid parameter',
         'The account already has a template with this name and language.'
       )
+    }
+    if (body['library_template_name'] !== undefined) {
+      return this.createFromLibrary(body)
     }
     const template: Data = { ...body, id: createId(), status: 'PENDING' }
     this.templates.unshift(template)
